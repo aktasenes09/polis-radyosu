@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -64,8 +65,101 @@ class App extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: navy),
           useMaterial3: true,
         ),
-        home: const Home(),
+        home: const Splash(),
       );
+}
+
+class Splash extends StatefulWidget {
+  const Splash({super.key});
+  @override
+  State<Splash> createState() => _SplashState();
+}
+
+class _SplashState extends State<Splash> {
+  static const line1 = radioName;
+  static const line2 = 'Huzurun ve Güvenin Sesi';
+  double logoOpacity = 0;
+  int n1 = 0, n2 = 0;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => logoOpacity = 1);
+    });
+    Future.delayed(const Duration(milliseconds: 1000), _type);
+  }
+
+  void _type() {
+    timer = Timer.periodic(const Duration(milliseconds: 60), (t) {
+      if (!mounted) return t.cancel();
+      setState(() {
+        if (n1 < line1.length) {
+          n1++;
+        } else if (n2 < line2.length) {
+          n2++;
+        } else {
+          t.cancel();
+          Future.delayed(const Duration(milliseconds: 900), () {
+            if (!mounted) return;
+            Navigator.of(context).pushReplacement(PageRouteBuilder(
+              pageBuilder: (_, __, ___) => const Home(),
+              transitionsBuilder: (_, a, __, c) =>
+                  FadeTransition(opacity: a, child: c),
+            ));
+          });
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cursor = (n1 < line1.length || n2 < line2.length) ? '|' : '';
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SizedBox.expand(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedOpacity(
+              opacity: logoOpacity,
+              duration: const Duration(milliseconds: 900),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(32),
+                child: Image.asset('assets/logo.jpg', width: 180, height: 180),
+              ),
+            ),
+            const SizedBox(height: 32),
+            SizedBox(
+              height: 34,
+              child: Text(
+                line1.substring(0, n1) + (n2 == 0 ? cursor : ''),
+                style: const TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.bold, color: navy),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 26,
+              child: Text(
+                line2.substring(0, n2) + (n2 > 0 ? cursor : ''),
+                style: const TextStyle(
+                    fontSize: 17, fontStyle: FontStyle.italic, color: Colors.black54),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class Home extends StatefulWidget {
