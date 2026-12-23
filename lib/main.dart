@@ -44,11 +44,13 @@ Future<List<Freq>> loadFreqs() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await JustAudioBackground.init(
-    androidNotificationChannelId: 'tr.gov.egm.polis_radyosu.audio',
-    androidNotificationChannelName: radioName,
-    androidNotificationOngoing: true,
-  );
+  try {
+    await JustAudioBackground.init(
+      androidNotificationChannelId: 'tr.gov.egm.polis_radyosu.audio',
+      androidNotificationChannelName: radioName,
+      androidNotificationOngoing: true,
+    ).timeout(const Duration(seconds: 5));
+  } catch (_) {}
   runApp(const App());
 }
 
