@@ -230,6 +230,7 @@ class _HomeState extends State<Home>
   Timer? _reconnectTimer;
   Timer? _bufferingWatchdog;
   Timer? _clockTimer;
+  Timer? _tipTimer;
   StreamSubscription<PlaybackEvent>? _eventSub;
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
@@ -305,6 +306,14 @@ class _HomeState extends State<Home>
 
     _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
+    });
+
+    _tipTimer = Timer.periodic(const Duration(seconds: 7), (_) {
+      if (mounted) {
+        setState(() {
+          _tipIndex = (_tipIndex + 1) % trafficRuleAlerts.length;
+        });
+      }
     });
 
     _eventSub = player.playbackEventStream.listen(
@@ -540,6 +549,7 @@ class _HomeState extends State<Home>
     _waveCtrl.dispose();
     _spectrumNotifier.dispose();
     _clockTimer?.cancel();
+    _tipTimer?.cancel();
     _reconnectTimer?.cancel();
     _bufferingWatchdog?.cancel();
     _eventSub?.cancel();
@@ -1268,6 +1278,11 @@ class _HomeState extends State<Home>
                 Navigator.pop(context);
                 _openRemindersSheet();
               }),
+              _drawerTile(Icons.safety_check_rounded,
+                  'Trafik Kuralları & Cezalar', () {
+                Navigator.pop(context);
+                _openTrafficRulesSheet();
+              }),
               if (_batteryOptimized) ...[
                 Divider(color: cardBorder.withAlpha(120)),
                 _drawerTile(
@@ -1283,6 +1298,156 @@ class _HomeState extends State<Home>
           ),
         ),
       );
+
+  Future<void> _openTrafficRulesSheet() async {
+    String q = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          final lq = q.toLowerCase();
+          final items = trafficRuleAlerts.where((r) {
+            if (lq.isEmpty) return true;
+            return '${r.article} ${r.title} ${r.shortBanner} ${r.fine} ${r.extra}'
+                .toLowerCase()
+                .contains(lq);
+          }).toList();
+
+          return _GlassSheet(
+            title: 'Trafik Kuralları & Cezalar',
+            subtitle: 'Karayolları Trafik Kanunu güncel özet ceza rehberi',
+            icon: Icons.safety_check_rounded,
+            child: Column(
+              children: [
+                TextField(
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search, color: amberBorder),
+                    hintText: 'Kural, madde veya ceza ara (örn: hız, kemer)...',
+                    hintStyle: const TextStyle(color: textMuted),
+                    filled: true,
+                    fillColor: cardSurface,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: cardBorder),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: cardBorder),
+                    ),
+                  ),
+                  onChanged: (v) => setModal(() => q = v),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: items.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'Sonuç bulunamadı',
+                            style: TextStyle(color: textMuted),
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: items.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, i) {
+                            final r = items[i];
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: cardSurface.withAlpha(215),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: amberBorder.withAlpha(110),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: amberBorder.withAlpha(45),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: amberBorder.withAlpha(150),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          r.article,
+                                          style: const TextStyle(
+                                            color: amberBorder,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          r.title,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'Ceza: ${r.fine}',
+                                        style: const TextStyle(
+                                          color: Color(0xFFFF8A80),
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      if (r.discountedFine != '—') ...[
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          '(%25 İndirimli: ${r.discountedFine})',
+                                          style: const TextStyle(
+                                            color: accentCyan,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    r.extra,
+                                    style: const TextStyle(
+                                      color: textMuted,
+                                      fontSize: 12,
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   Widget _drawerTile(IconData icon, String title, VoidCallback onTap) =>
       ListTile(
@@ -1705,20 +1870,18 @@ class _HomeState extends State<Home>
 
                           const SizedBox(height: 14),
 
-                          // 6. TURUNCU TRAFİK GÜVENLİĞİ BANDI
+                          // 6. TURUNCU TRAFİK KURALLARI & CEZA UYARI BANDI
                           GestureDetector(
-                            onTap: () => setState(() {
-                              _tipIndex = (_tipIndex + 1) % trafficTips.length;
-                            }),
+                            onTap: _openTrafficRulesSheet,
                             child: Container(
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 13),
+                                  horizontal: 15, vertical: 12),
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [
-                                    const Color(0xFF3E2D1E).withAlpha(220),
-                                    const Color(0xFF28201E).withAlpha(220),
+                                    const Color(0xFF3E2D1E).withAlpha(225),
+                                    const Color(0xFF28201E).withAlpha(225),
                                   ],
                                 ),
                                 borderRadius: BorderRadius.circular(16),
@@ -1738,13 +1901,48 @@ class _HomeState extends State<Home>
                                       color: amberBorder, size: 28),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: Text(
-                                      trafficTips[_tipIndex],
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.25,
+                                    child: AnimatedSwitcher(
+                                      duration:
+                                          const Duration(milliseconds: 450),
+                                      transitionBuilder: (child, anim) =>
+                                          FadeTransition(
+                                        opacity: anim,
+                                        child: SlideTransition(
+                                          position: Tween<Offset>(
+                                            begin: const Offset(0, 0.15),
+                                            end: Offset.zero,
+                                          ).animate(anim),
+                                          child: child,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        key: ValueKey(_tipIndex),
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'TRAFİK UYARISI • ${trafficRuleAlerts[_tipIndex].article}',
+                                            style: const TextStyle(
+                                              color: amberBorder,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            trafficRuleAlerts[_tipIndex]
+                                                .shortBanner,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              height: 1.25,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
