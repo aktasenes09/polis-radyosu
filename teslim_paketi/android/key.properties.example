@@ -1,0 +1,6 @@
+# Bu dosyayı android/key.properties olarak kopyalayıp kurumsal bilgilerinizle doldurun.
+# DİKKAT: android/key.properties ve .jks dosyasını ASLA Git deposuna göndermeyin!
+storePassword=KURUM_KEYSTORE_PAROLASI
+keyPassword=KURUM_KEY_PAROLASI
+keyAlias=polisradyosu
+storeFile=/tam/yol/egm-polis-radyosu.jks

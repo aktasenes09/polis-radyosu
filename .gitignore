@@ -50,3 +50,11 @@ app.*.map.json
 # Büyük derleme çıktıları GitHub Actions Artifacts'tan indirilir
 teslim_paketi/android/*.apk
 teslim_paketi/android/*.aab
+teslim_paketi/*.zip
+
+# Kurumsal imzalama anahtarları asla Git'e gönderilmez
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
