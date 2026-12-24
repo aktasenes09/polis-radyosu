@@ -189,6 +189,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool _interrupted = false;
   bool _batteryOptimized = false;
   int _retryCount = 0;
+  double _volume = 1.0;
+  double _lastNonZeroVolume = 1.0;
 
   Timer? _reconnectTimer;
   Timer? _bufferingWatchdog;
@@ -225,6 +227,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Future<void> _init() async {
     prefs = await SharedPreferences.getInstance();
     favs = (prefs!.getStringList('favs') ?? []).toSet();
+    _volume = (prefs!.getDouble('volume') ?? 1.0).clamp(0.0, 1.0);
+    if (_volume > 0) _lastNonZeroVolume = _volume;
+    await player.setVolume(_volume);
     freqs = await loadFreqs();
     _artUri = await _prepareLogoUri();
     await _configureAudioSession();
@@ -408,6 +413,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         preload: true,
       );
       if (!_wantPlay) return;
+      await player.setVolume(_volume);
       _reconnecting = false;
       _startBufferingWatchdog();
       unawaited(player.play().catchError((_) {
@@ -458,6 +464,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       _retryCount = 0;
       if (mounted) setState(() => statusMessage = 'Bağlanıyor...');
       await _connectAndPlay();
+    }
+  }
+
+  void _setVolume(double value) {
+    final v = value.clamp(0.0, 1.0);
+    setState(() {
+      _volume = v;
+      if (v > 0) _lastNonZeroVolume = v;
+    });
+    player.setVolume(v);
+    prefs?.setDouble('volume', v);
+  }
+
+  void _toggleMute() {
+    if (_volume > 0) {
+      _setVolume(0);
+    } else {
+      _setVolume(_lastNonZeroVolume > 0 ? _lastNonZeroVolume : 0.7);
     }
   }
 
@@ -515,7 +539,44 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ]);
               },
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: _volume == 0 ? 'Sesi Aç' : 'Sessize Al',
+                    onPressed: _toggleMute,
+                    icon: Icon(
+                      _volume == 0
+                          ? Icons.volume_off
+                          : _volume < 0.5
+                              ? Icons.volume_down
+                              : Icons.volume_up,
+                      color: navy,
+                    ),
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: _volume,
+                      min: 0,
+                      max: 1,
+                      activeColor: navy,
+                      onChanged: _setVolume,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 40,
+                    child: Text(
+                      '${(_volume * 100).round()}%',
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
             FilledButton.icon(
               style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF25D366),
