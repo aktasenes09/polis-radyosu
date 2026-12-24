@@ -1863,17 +1863,17 @@ class _HomeState extends State<Home>
       );
 
   Widget _buildHeader({required bool compact}) => Padding(
-        padding: EdgeInsets.symmetric(vertical: compact ? 2 : 4),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             Image.asset(
               'assets/tpr_logo.png',
-              width: compact ? 66 : 86,
-              height: compact ? 66 : 86,
+              width: compact ? 54 : 66,
+              height: compact ? 54 : 66,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1885,19 +1885,19 @@ class _HomeState extends State<Home>
                       'TÜRKİYE\nPOLİS RADYOSU',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: compact ? 18 : 22,
+                        fontSize: compact ? 16.5 : 19.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.5,
-                        height: 1.12,
+                        height: 1.1,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     'Huzurun ve Güvenin Sesi',
                     style: TextStyle(
                       color: textMuted,
-                      fontSize: compact ? 12 : 13.5,
+                      fontSize: compact ? 11.5 : 12.5,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -1928,8 +1928,8 @@ class _HomeState extends State<Home>
                   ? 'Polis Radyosu - ${currentSlot.title}'
                   : 'Polis Radyosu - Canlı Yayın');
 
-          final specHeight = compact ? 175.0 : 210.0;
-          final btnSize = compact ? 96.0 : 112.0;
+          final specHeight = compact ? 136.0 : 158.0;
+          final btnSize = compact ? 74.0 : 86.0;
 
           final recBytes = _recorder.bytesWritten;
           final recSizeStr = recBytes >= 1024 * 1024
@@ -1979,25 +1979,25 @@ class _HomeState extends State<Home>
                           ),
                           border: Border.all(
                             color: Colors.white.withAlpha(165),
-                            width: 2.2,
+                            width: 2.0,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color: accentCyan
                                   .withAlpha(isLivePlaying ? 145 : 90),
-                              blurRadius: isLivePlaying ? 30 : 20,
-                              spreadRadius: isLivePlaying ? 4 : 1,
+                              blurRadius: isLivePlaying ? 26 : 16,
+                              spreadRadius: isLivePlaying ? 3 : 1,
                             ),
                           ],
                         ),
                         child: Center(
                           child: loading
                               ? const SizedBox(
-                                  width: 34,
-                                  height: 34,
+                                  width: 28,
+                                  height: 28,
                                   child: CircularProgressIndicator(
                                     color: Colors.white,
-                                    strokeWidth: 3.2,
+                                    strokeWidth: 3.0,
                                   ),
                                 )
                               : Icon(
@@ -2005,7 +2005,7 @@ class _HomeState extends State<Home>
                                       ? Icons.stop_rounded
                                       : Icons.play_arrow_rounded,
                                   color: Colors.white,
-                                  size: compact ? 52 : 62,
+                                  size: compact ? 42 : 48,
                                 ),
                         ),
                       ),
@@ -2013,15 +2013,15 @@ class _HomeState extends State<Home>
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
-              // ULUSAL YAYIN / TSM YAYINI SWITCH ANAHTARI
+              const SizedBox(height: 6),
+              // KOMPAKT ULUSAL YAYIN / TSM YAYINI SWITCH ANAHTARI
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
+                constraints: const BoxConstraints(maxWidth: 276),
                 child: Container(
-                  padding: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     color: cardSurface.withAlpha(215),
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: cardBorder.withAlpha(185)),
                   ),
                   child: Row(
@@ -2032,7 +2032,7 @@ class _HomeState extends State<Home>
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 220),
                             padding: const EdgeInsets.symmetric(
-                                vertical: 9, horizontal: 10),
+                                vertical: 6, horizontal: 8),
                             decoration: BoxDecoration(
                               gradient: !_isTsm
                                   ? LinearGradient(
@@ -2042,18 +2042,18 @@ class _HomeState extends State<Home>
                                       ],
                                     )
                                   : null,
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(20),
                               border: !_isTsm
                                   ? Border.all(
                                       color: accentCyan.withAlpha(220),
-                                      width: 1.2,
+                                      width: 1.1,
                                     )
                                   : null,
                               boxShadow: !_isTsm
                                   ? [
                                       BoxShadow(
-                                        color: accentCyan.withAlpha(75),
-                                        blurRadius: 12,
+                                        color: accentCyan.withAlpha(70),
+                                        blurRadius: 10,
                                       ),
                                     ]
                                   : null,
@@ -2063,10 +2063,10 @@ class _HomeState extends State<Home>
                               children: [
                                 Icon(
                                   Icons.satellite_alt_rounded,
-                                  size: 17,
+                                  size: 15,
                                   color: !_isTsm ? accentCyan : textMuted,
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 5),
                                 Flexible(
                                   child: Text(
                                     'Ulusal Yayın',
@@ -2074,7 +2074,7 @@ class _HomeState extends State<Home>
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: !_isTsm ? Colors.white : textMuted,
-                                      fontSize: 13,
+                                      fontSize: 12,
                                       fontWeight: !_isTsm
                                           ? FontWeight.w700
                                           : FontWeight.w500,
@@ -2092,7 +2092,7 @@ class _HomeState extends State<Home>
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 220),
                             padding: const EdgeInsets.symmetric(
-                                vertical: 9, horizontal: 10),
+                                vertical: 6, horizontal: 8),
                             decoration: BoxDecoration(
                               gradient: _isTsm
                                   ? LinearGradient(
@@ -2102,18 +2102,18 @@ class _HomeState extends State<Home>
                                       ],
                                     )
                                   : null,
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(20),
                               border: _isTsm
                                   ? Border.all(
                                       color: accentCyan.withAlpha(220),
-                                      width: 1.2,
+                                      width: 1.1,
                                     )
                                   : null,
                               boxShadow: _isTsm
                                   ? [
                                       BoxShadow(
-                                        color: accentCyan.withAlpha(75),
-                                        blurRadius: 12,
+                                        color: accentCyan.withAlpha(70),
+                                        blurRadius: 10,
                                       ),
                                     ]
                                   : null,
@@ -2123,10 +2123,10 @@ class _HomeState extends State<Home>
                               children: [
                                 Icon(
                                   Icons.music_note_rounded,
-                                  size: 17,
+                                  size: 15,
                                   color: _isTsm ? accentCyan : textMuted,
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 5),
                                 Flexible(
                                   child: Text(
                                     'TSM Yayını',
@@ -2134,7 +2134,7 @@ class _HomeState extends State<Home>
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: _isTsm ? Colors.white : textMuted,
-                                      fontSize: 13,
+                                      fontSize: 12,
                                       fontWeight: _isTsm
                                           ? FontWeight.w700
                                           : FontWeight.w500,
@@ -2150,29 +2150,29 @@ class _HomeState extends State<Home>
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 7),
               // CANLI YAYIN rozeti + Anlık Kaydet butonu yan yana
               Wrap(
-                spacing: 10,
-                runSpacing: 8,
+                spacing: 8,
+                runSpacing: 6,
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF3E1824).withAlpha(230),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         color: liveRed.withAlpha(isLivePlaying ? 235 : 140),
-                        width: 1.3,
+                        width: 1.2,
                       ),
                       boxShadow: isLivePlaying
                           ? [
                               BoxShadow(
                                 color: liveRed.withAlpha(120),
-                                blurRadius: 12,
+                                blurRadius: 10,
                               ),
                             ]
                           : null,
@@ -2181,8 +2181,8 @@ class _HomeState extends State<Home>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 8,
-                          height: 8,
+                          width: 7,
+                          height: 7,
                           decoration: BoxDecoration(
                             color: isLivePlaying
                                 ? const Color(0xFFFF5252)
@@ -2190,33 +2190,33 @@ class _HomeState extends State<Home>
                             shape: BoxShape.circle,
                           ),
                         ),
-                        const SizedBox(width: 7),
+                        const SizedBox(width: 6),
                         const Text(
                           'CANLI YAYIN',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 11.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 0.7,
+                            letterSpacing: 0.6,
                           ),
                         ),
                       ],
                     ),
                   ),
                   InkWell(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(18),
                     onTap: _toggleRecording,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 13, vertical: 5),
+                          horizontal: 11, vertical: 4),
                       decoration: BoxDecoration(
                         color: _recorder.isRecording
                             ? liveRed.withAlpha(220)
                             : cardSurface.withAlpha(220),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: _recorder.isRecording ? Colors.white70 : cardBorder,
-                          width: 1.2,
+                          width: 1.1,
                         ),
                       ),
                       child: Row(
@@ -2229,14 +2229,14 @@ class _HomeState extends State<Home>
                             color: _recorder.isRecording
                                 ? Colors.white
                                 : const Color(0xFFFF5252),
-                            size: 14,
+                            size: 13,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 5),
                           Text(
                             recLabel,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 11.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -2247,12 +2247,11 @@ class _HomeState extends State<Home>
                 ],
               ),
               if (!_isTsm) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 5),
                 Text(
                   active ? 'Şu An Çalıyor' : 'Dinlemek İçin Dokunun',
-                  style: const TextStyle(color: textMuted, fontSize: 12.5),
+                  style: const TextStyle(color: textMuted, fontSize: 11.5),
                 ),
-                const SizedBox(height: 2),
                 Text(
                   nowPlayingText,
                   textAlign: TextAlign.center,
@@ -2260,18 +2259,18 @@ class _HomeState extends State<Home>
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ] else if (statusMessage != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   statusMessage!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: accentCyan,
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -2281,12 +2280,13 @@ class _HomeState extends State<Home>
         },
       );
 
-  Widget _buildVolumeBar() => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+  Widget _buildVolumeBar() => SizedBox(
+        height: 34,
         child: Row(
           children: [
             IconButton(
-              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               tooltip: _volume == 0 ? 'Sesi Aç' : 'Sessize Al',
               onPressed: _toggleMute,
               icon: Icon(
@@ -2294,19 +2294,19 @@ class _HomeState extends State<Home>
                     ? Icons.volume_off_rounded
                     : Icons.volume_down_rounded,
                 color: textMuted,
-                size: 22,
+                size: 20,
               ),
             ),
             Expanded(
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  trackHeight: 5,
+                  trackHeight: 4.5,
                   activeTrackColor: accentCyan,
                   inactiveTrackColor: const Color(0xFF23385B),
                   thumbColor: Colors.white,
                   overlayColor: accentCyan.withAlpha(55),
                   thumbShape:
-                      const RoundSliderThumbShape(enabledThumbRadius: 9),
+                      const RoundSliderThumbShape(enabledThumbRadius: 8),
                 ),
                 child: Slider(
                   value: _volume,
@@ -2317,13 +2317,14 @@ class _HomeState extends State<Home>
               ),
             ),
             IconButton(
-              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               tooltip: 'Sesi Artır',
               onPressed: () => _setVolume((_volume + 0.15).clamp(0, 1)),
               icon: const Icon(
                 Icons.volume_up_rounded,
                 color: textMuted,
-                size: 22,
+                size: 20,
               ),
             ),
           ],
@@ -2338,7 +2339,7 @@ class _HomeState extends State<Home>
             centered: true,
             onTap: () => _openFrequenciesSheet(),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
@@ -2348,7 +2349,7 @@ class _HomeState extends State<Home>
                   onTap: _openProgramsSheet,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: _MenuCard(
                   icon: Icons.sensors_rounded,
@@ -2365,7 +2366,7 @@ class _HomeState extends State<Home>
         onTap: _openTrafficRulesSheet,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
@@ -2373,19 +2374,19 @@ class _HomeState extends State<Home>
                 const Color(0xFF28201E).withAlpha(225),
               ],
             ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: amberBorder.withAlpha(220), width: 1.4),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: amberBorder.withAlpha(220), width: 1.3),
             boxShadow: [
               BoxShadow(
-                color: amberBorder.withAlpha(45),
-                blurRadius: 14,
+                color: amberBorder.withAlpha(40),
+                blurRadius: 12,
               ),
             ],
           ),
           child: Row(
             children: [
               const Icon(Icons.safety_check_rounded,
-                  color: amberBorder, size: 26),
+                  color: amberBorder, size: 24),
               const SizedBox(width: 10),
               Expanded(
                 child: AnimatedSwitcher(
@@ -2408,30 +2409,30 @@ class _HomeState extends State<Home>
                         'TRAFİK UYARISI • ${trafficRuleAlerts[_tipIndex].article}',
                         style: const TextStyle(
                           color: amberBorder,
-                          fontSize: 10.5,
+                          fontSize: 10,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.5,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
                         trafficRuleAlerts[_tipIndex].shortBanner,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12.8,
+                          fontSize: 12.2,
                           fontWeight: FontWeight.w600,
-                          height: 1.25,
+                          height: 1.2,
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               const Icon(Icons.chevron_right_rounded,
-                  color: amberBorder, size: 22),
+                  color: amberBorder, size: 20),
             ],
           ),
         ),
@@ -2440,33 +2441,33 @@ class _HomeState extends State<Home>
   Widget _buildSocialBar() => Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           onTap: _openSocialMediaSheet,
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: cardSurface.withAlpha(220),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: cardBorder.withAlpha(190)),
             ),
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.public_rounded, color: accentCyan, size: 22),
-                SizedBox(width: 10),
+                Icon(Icons.public_rounded, color: accentCyan, size: 20),
+                SizedBox(width: 8),
                 Text(
                   'Sosyal Medyada Biz',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 14.5,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.3,
                   ),
                 ),
-                SizedBox(width: 8),
+                SizedBox(width: 6),
                 Icon(Icons.keyboard_arrow_up_rounded,
-                    color: accentCyan, size: 22),
+                    color: accentCyan, size: 20),
               ],
             ),
           ),
@@ -2476,215 +2477,226 @@ class _HomeState extends State<Home>
   Future<void> _openSocialMediaSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Align(
-        alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF0E2142), Color(0xFF071326)],
-              ),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-              border: Border(top: BorderSide(color: cardBorder, width: 1.2)),
+      builder: (ctx) {
+        final size = MediaQuery.of(ctx).size;
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 680,
+              maxHeight: size.height * 0.88,
             ),
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: cardBorder,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF0E2142), Color(0xFF071326)],
+                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                border: Border(top: BorderSide(color: cardBorder, width: 1.2)),
+              ),
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.public_rounded,
-                          color: accentCyan, size: 24),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Sosyal Medyada Biz',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                      Container(
+                        width: 44,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: cardBorder,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          const Icon(Icons.public_rounded,
+                              color: accentCyan, size: 24),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Sosyal Medyada Biz',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  'Resmi iletişim ve sosyal medya hesaplarımız',
+                                  style:
+                                      TextStyle(color: textMuted, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            icon: const Icon(Icons.close_rounded,
+                                color: textMuted),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _SocialTile(
+                              tooltip: 'WhatsApp',
+                              label: 'WhatsApp',
+                              onTap: () => openLink(context, whatsappUrl),
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF25D366),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.chat_rounded,
+                                    color: Colors.white, size: 18),
                               ),
                             ),
-                            Text(
-                              'Resmi iletişim ve sosyal medya hesaplarımız',
-                              style: TextStyle(color: textMuted, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close_rounded, color: textMuted),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SocialTile(
-                          tooltip: 'WhatsApp',
-                          label: 'WhatsApp',
-                          onTap: () => openLink(context, whatsappUrl),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF25D366),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.chat_rounded,
-                                color: Colors.white, size: 18),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SocialTile(
-                          tooltip: 'Instagram',
-                          label: 'Instagram',
-                          onTap: () => openLink(context, instagramUrl),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              gradient: const LinearGradient(
-                                begin: Alignment.bottomLeft,
-                                end: Alignment.topRight,
-                                colors: [
-                                  Color(0xFFFEDA75),
-                                  Color(0xFFD62976),
-                                  Color(0xFF4F5BD5),
-                                ],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _SocialTile(
+                              tooltip: 'Instagram',
+                              label: 'Instagram',
+                              onTap: () => openLink(context, instagramUrl),
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.bottomLeft,
+                                    end: Alignment.topRight,
+                                    colors: [
+                                      Color(0xFFFEDA75),
+                                      Color(0xFFD62976),
+                                      Color(0xFF4F5BD5),
+                                    ],
+                                  ),
+                                ),
+                                child: const Icon(Icons.camera_alt_rounded,
+                                    color: Colors.white, size: 18),
                               ),
                             ),
-                            child: const Icon(Icons.camera_alt_rounded,
-                                color: Colors.white, size: 18),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SocialTile(
-                          tooltip: 'Facebook',
-                          label: 'Facebook',
-                          onTap: () => openLink(context, facebookUrl),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF1877F2),
-                              shape: BoxShape.circle,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _SocialTile(
+                              tooltip: 'Facebook',
+                              label: 'Facebook',
+                              onTap: () => openLink(context, facebookUrl),
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF1877F2),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Text(
+                                    'f',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                            child: const Center(
-                              child: Text(
-                                'f',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _SocialTile(
+                              tooltip: 'X',
+                              label: 'X',
+                              onTap: () => openLink(context, xUrl),
+                              child: const Text(
+                                '𝕏',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w900,
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w700,
                                   height: 1.0,
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SocialTile(
-                          tooltip: 'X',
-                          label: 'X',
-                          onTap: () => openLink(context, xUrl),
-                          child: const Text(
-                            '𝕏',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 23,
-                              fontWeight: FontWeight.w700,
-                              height: 1.0,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SocialTile(
-                          tooltip: 'YouTube',
-                          label: 'YouTube',
-                          onTap: () => openLink(context, youtubeUrl),
-                          child: Container(
-                            width: 34,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFF0000),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Icon(Icons.play_arrow_rounded,
-                                color: Colors.white, size: 19),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SocialTile(
-                          tooltip: 'NSosyal',
-                          label: 'NSosyal',
-                          onTap: () => openLink(context, nsosyalUrl),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              gradient: const LinearGradient(
-                                colors: [accentCyan, accentBlue],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _SocialTile(
+                              tooltip: 'YouTube',
+                              label: 'YouTube',
+                              onTap: () => openLink(context, youtubeUrl),
+                              child: Container(
+                                width: 34,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF0000),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Icon(Icons.play_arrow_rounded,
+                                    color: Colors.white, size: 19),
                               ),
                             ),
-                            child: const Center(
-                              child: Text(
-                                'N',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1.0,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _SocialTile(
+                              tooltip: 'NSosyal',
+                              label: 'NSosyal',
+                              onTap: () => openLink(context, nsosyalUrl),
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  gradient: const LinearGradient(
+                                    colors: [accentCyan, accentBlue],
+                                  ),
+                                ),
+                                child: const Center(
+                                  child: Text(
+                                    'N',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.0,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -2795,14 +2807,14 @@ class _HomeState extends State<Home>
                     );
                   }
 
-                  // DİKEY TELEFON (KÜÇÜK / ORTA / BÜYÜK EKRANLAR)
+                  // DİKEY TELEFON (KÜÇÜK / ORTA / BÜYÜK EKRANLAR - TEK EKRANDA SIĞAR)
                   return SingleChildScrollView(
                     child: ConstrainedBox(
                       constraints:
                           BoxConstraints(minHeight: constraints.maxHeight),
                       child: Padding(
                         padding:
-                            EdgeInsets.symmetric(horizontal: hPad, vertical: 6),
+                            EdgeInsets.symmetric(horizontal: hPad, vertical: 4),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -2811,11 +2823,11 @@ class _HomeState extends State<Home>
                             _buildPlayerSection(currentSlot,
                                 compact: isCompactH),
                             _buildVolumeBar(),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             _buildMenuGrid(),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
                             _buildTrafficBanner(),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
                             _buildSocialBar(),
                             _buildBatteryHint(),
                           ],
@@ -2839,13 +2851,11 @@ class _MenuCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool highlighted;
   final bool centered;
   const _MenuCard({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.highlighted = false,
     this.centered = false,
   });
 
@@ -2853,28 +2863,23 @@ class _MenuCard extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
             decoration: BoxDecoration(
-              color: highlighted
-                  ? accentBlue.withAlpha(65)
-                  : cardSurface.withAlpha(215),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: highlighted ? accentCyan : cardBorder.withAlpha(180),
-                width: highlighted ? 1.5 : 1.0,
-              ),
+              color: cardSurface.withAlpha(215),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: cardBorder.withAlpha(180)),
             ),
             child: Row(
               mainAxisAlignment: centered
                   ? MainAxisAlignment.center
                   : MainAxisAlignment.start,
               children: [
-                Icon(icon, color: accentCyan, size: 23),
-                const SizedBox(width: 10),
+                Icon(icon, color: accentCyan, size: 21),
+                const SizedBox(width: 9),
                 if (centered)
                   Text(
                     label,
@@ -2882,7 +2887,7 @@ class _MenuCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 15,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                     ),
                   )
@@ -2894,7 +2899,7 @@ class _MenuCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 14,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -2927,7 +2932,7 @@ class _SocialTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             onTap: onTap,
             child: Container(
-              height: label != null ? 74 : 48,
+              height: label != null ? 72 : 48,
               decoration: BoxDecoration(
                 color: cardSurface.withAlpha(215),
                 borderRadius: BorderRadius.circular(14),
@@ -3078,6 +3083,7 @@ class _EqualizerPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final t = phase * 2 * math.pi;
     final volScale = active ? (0.18 + 0.82 * volume) : 1.0;
+    final scale = (size.height / 210.0).clamp(0.62, 1.0);
 
     // Bas enerjisi (ilk 6 bant ortalaması) - halkaya nefes efekti verir
     double bass = 0.0;
@@ -3090,12 +3096,12 @@ class _EqualizerPainter extends CustomPainter {
       bass = (0.35 + 0.25 * math.sin(t).abs()) * volScale;
     }
 
-    // Dinamik dış halkalar
-    final innerRingR = 71.0 + bass * 4.5;
-    final outerRingR = 91.0 + bass * 7.0;
+    // Dinamik dış halkalar (yüksekliğe orantılı)
+    final innerRingR = (70.0 + bass * 4.0) * scale;
+    final outerRingR = (90.0 + bass * 6.5) * scale;
     final ringPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4 + bass * 1.1
+      ..strokeWidth = 1.3 + bass * 1.0
       ..color = accentCyan.withAlpha((65 + bass * 115).round().clamp(40, 220));
     canvas.drawCircle(center, innerRingR, ringPaint);
     canvas.drawCircle(
@@ -3103,17 +3109,16 @@ class _EqualizerPainter extends CustomPainter {
       outerRingR,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1
+        ..strokeWidth = 1.0
         ..color = accentBlue.withAlpha((35 + bass * 85).round().clamp(25, 160)),
     );
 
-    // Dairesel 64 çubuklu spektrum (32 FFT bandı simetrik dağılımlı)
+    // Dairesel 64 çubuklu spektrum
     const count = 64;
     for (int i = 0; i < count; i++) {
       final angle = (i / count) * 2 * math.pi - math.pi / 2;
       double amp;
       if (active && hasRealSpectrum && spectrum.length >= 32) {
-        // Sağ ve sol yarım çemberde simetrik frekans dağılımı
         final mirrorIdx = i < 32 ? i : (63 - i);
         amp = (spectrum[mirrorIdx] * volScale).clamp(0.0, 1.0);
       } else if (active) {
@@ -3125,7 +3130,7 @@ class _EqualizerPainter extends CustomPainter {
         amp = 0.12 + 0.10 * math.sin(i * 0.6).abs();
       }
 
-      final barLen = 6.0 + amp * (active ? 30.0 : 10.0);
+      final barLen = (5.0 + amp * (active ? 26.0 : 9.0)) * scale;
       final r1 = innerRingR + 2.0;
       final r2 = r1 + barLen;
       final p1 = Offset(
@@ -3144,7 +3149,7 @@ class _EqualizerPainter extends CustomPainter {
       final paint = Paint()
         ..color = color
             .withAlpha(active ? (135 + amp * 115).round().clamp(110, 255) : 95)
-        ..strokeWidth = 2.4
+        ..strokeWidth = 2.1
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(p1, p2, paint);
     }
@@ -3153,7 +3158,7 @@ class _EqualizerPainter extends CustomPainter {
     const sideCount = 12;
     for (final dir in [-1.0, 1.0]) {
       for (int i = 0; i < sideCount; i++) {
-        final x = center.dx + dir * (104 + i * 7.0);
+        final x = center.dx + dir * ((104 + i * 7.0) * scale);
         if (x < 6 || x > size.width - 6) continue;
         final decay = (1.0 - i / sideCount).clamp(0.18, 1.0);
         double amp;
@@ -3167,11 +3172,11 @@ class _EqualizerPainter extends CustomPainter {
         } else {
           amp = (0.18 + 0.22 * math.cos(i * 0.7).abs()) * decay;
         }
-        final halfH = 5.0 + amp * (active ? 44.0 : 18.0);
+        final halfH = (4.5 + amp * (active ? 38.0 : 16.0)) * scale;
         final color = Color.lerp(accentCyan, accentPurple, i / sideCount)!;
         final paint = Paint()
           ..color = color.withAlpha((195 * decay).round())
-          ..strokeWidth = 2.6
+          ..strokeWidth = 2.3
           ..strokeCap = StrokeCap.round;
         canvas.drawLine(
           Offset(x, center.dy - halfH),
