@@ -227,7 +227,6 @@ class _HomeState extends State<Home>
   late final AnimationController _waveCtrl;
   final ReminderService _reminders = ReminderService();
   final StreamRecorder _recorder = StreamRecorder();
-  AudioPlayer? _recPlayer;
   String? _playingRecPath;
 
   List<Freq> freqs = [];
@@ -579,7 +578,6 @@ class _HomeState extends State<Home>
     _spectrumSub?.cancel();
     _sessionIdSub?.cancel();
     _recorder.dispose();
-    _recPlayer?.dispose();
     _stopSpectrum();
     _setLocks(false);
     player.dispose();
@@ -1429,103 +1427,150 @@ class _HomeState extends State<Home>
                 itemBuilder: (context, i) {
                   final rec = items[i];
                   final isPlayingThis = _playingRecPath == rec.file.path;
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isPlayingThis
-                          ? accentBlue.withAlpha(45)
-                          : cardSurface.withAlpha(215),
+
+                  Future<void> toggleThisRec() async {
+                    if (isPlayingThis) {
+                      await player.stop();
+                      _playingRecPath = null;
+                      if (ctx.mounted) setModal(() {});
+                      return;
+                    }
+                    if (_wantPlay) {
+                      await _stopPlayback();
+                    }
+                    try {
+                      await player.stop();
+                      await player.setAudioSource(
+                        AudioSource.file(
+                          rec.file.path,
+                          tag: MediaItem(
+                            id: rec.file.path,
+                            title: rec.name,
+                            artist: '$radioName (Kayıt)',
+                            artUri: _artUri,
+                          ),
+                        ),
+                      );
+                      await player.setVolume(_volume);
+                      _playingRecPath = rec.file.path;
+                      if (ctx.mounted) setModal(() {});
+                      unawaited(player.play().catchError((_) {}));
+                      player.playerStateStream
+                          .firstWhere((s) =>
+                              s.processingState == ProcessingState.completed)
+                          .then((_) {
+                        if (_playingRecPath == rec.file.path) {
+                          _playingRecPath = null;
+                          if (ctx.mounted) setModal(() {});
+                        }
+                      });
+                    } catch (e) {
+                      _playingRecPath = null;
+                      if (ctx.mounted) setModal(() {});
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Kayıt dosyası oynatılamadı')),
+                        );
+                      }
+                    }
+                  }
+
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isPlayingThis ? accentCyan : cardBorder,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: () async {
-                            if (isPlayingThis) {
-                              await _recPlayer?.stop();
-                              _playingRecPath = null;
-                              setModal(() {});
-                              return;
-                            }
-                            if (_wantPlay) {
-                              await _stopPlayback();
-                            }
-                            _recPlayer ??= AudioPlayer();
-                            try {
-                              await _recPlayer!.stop();
-                              await _recPlayer!.setFilePath(rec.file.path);
-                              _playingRecPath = rec.file.path;
-                              setModal(() {});
-                              unawaited(_recPlayer!.play());
-                              _recPlayer!.playerStateStream
-                                  .firstWhere((s) =>
-                                      s.processingState ==
-                                      ProcessingState.completed)
-                                  .then((_) {
+                      onTap: toggleThisRec,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isPlayingThis
+                              ? accentBlue.withAlpha(45)
+                              : cardSurface.withAlpha(215),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isPlayingThis ? accentCyan : cardBorder,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: toggleThisRec,
+                              icon: Icon(
+                                isPlayingThis
+                                    ? Icons.stop_circle_rounded
+                                    : Icons.play_circle_fill_rounded,
+                                color: accentCyan,
+                                size: 34,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    rec.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  if (isPlayingThis)
+                                    StreamBuilder<Duration>(
+                                      stream: player.positionStream,
+                                      builder: (context, posSnap) {
+                                        final pos =
+                                            posSnap.data ?? Duration.zero;
+                                        final dur = player.duration;
+                                        final posText = _formatRecDuration(pos);
+                                        final durText = dur != null
+                                            ? ' / ${_formatRecDuration(dur)}'
+                                            : '';
+                                        return Text(
+                                          'Çalıyor • $posText$durText',
+                                          style: const TextStyle(
+                                            color: accentCyan,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        );
+                                      },
+                                    )
+                                  else
+                                    Text(
+                                      '${rec.ext} • ${rec.sizeLabel}',
+                                      style: const TextStyle(
+                                        color: textMuted,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Sil',
+                              onPressed: () async {
                                 if (_playingRecPath == rec.file.path) {
+                                  await player.stop();
                                   _playingRecPath = null;
-                                  if (ctx.mounted) setModal(() {});
                                 }
-                              });
-                            } catch (_) {
-                              _playingRecPath = null;
-                              if (ctx.mounted) setModal(() {});
-                            }
-                          },
-                          icon: Icon(
-                            isPlayingThis
-                                ? Icons.stop_circle_rounded
-                                : Icons.play_circle_fill_rounded,
-                            color: accentCyan,
-                            size: 34,
-                          ),
+                                await _recorder.deleteRecording(rec.file);
+                                setModal(() {
+                                  loader = _recorder.listRecordings();
+                                });
+                              },
+                              icon: const Icon(Icons.delete_outline_rounded,
+                                  color: textMuted),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                rec.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '${rec.ext} • ${rec.sizeLabel}',
-                                style: const TextStyle(
-                                  color: textMuted,
-                                  fontSize: 11.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Sil',
-                          onPressed: () async {
-                            if (_playingRecPath == rec.file.path) {
-                              await _recPlayer?.stop();
-                              _playingRecPath = null;
-                            }
-                            await _recorder.deleteRecording(rec.file);
-                            setModal(() {
-                              loader = _recorder.listRecordings();
-                            });
-                          },
-                          icon: const Icon(Icons.delete_outline_rounded,
-                              color: textMuted),
-                        ),
-                      ],
+                      ),
                     ),
                   );
                 },
@@ -1535,8 +1580,10 @@ class _HomeState extends State<Home>
         ),
       ),
     );
-    await _recPlayer?.stop();
-    _playingRecPath = null;
+    if (_playingRecPath != null) {
+      await player.stop();
+      _playingRecPath = null;
+    }
   }
 
   Future<void> _openTrafficRulesSheet() async {
