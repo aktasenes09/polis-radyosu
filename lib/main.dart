@@ -1554,7 +1554,33 @@ class _HomeState extends State<Home>
                               ),
                             ),
                             IconButton(
+                              tooltip: 'Paylaş',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () async {
+                                try {
+                                  final ok = await _bgChannel.invokeMethod<bool>(
+                                      'shareFile', rec.file.path);
+                                  if (ok != true && ctx.mounted) {
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      const SnackBar(
+                                          content: Text('Dosya paylaşılamadı')),
+                                    );
+                                  }
+                                } catch (_) {
+                                  if (ctx.mounted) {
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      const SnackBar(
+                                          content: Text('Dosya paylaşılamadı')),
+                                    );
+                                  }
+                                }
+                              },
+                              icon: const Icon(Icons.share_rounded,
+                                  color: accentCyan, size: 22),
+                            ),
+                            IconButton(
                               tooltip: 'Sil',
+                              visualDensity: VisualDensity.compact,
                               onPressed: () async {
                                 if (_playingRecPath == rec.file.path) {
                                   await player.stop();
@@ -1566,7 +1592,7 @@ class _HomeState extends State<Home>
                                 });
                               },
                               icon: const Icon(Icons.delete_outline_rounded,
-                                  color: textMuted),
+                                  color: textMuted, size: 22),
                             ),
                           ],
                         ),
