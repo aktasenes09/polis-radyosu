@@ -23,6 +23,7 @@ const youtubeUrl = 'https://www.youtube.com/@TurkiyePolisRadyosu';
 const nsosyalUrl = 'https://nsosyal.com/polisradyosutr';
 
 const _bgChannel = MethodChannel('tr.gov.egm.polis_radyosu/background');
+const _spectrumChannel = EventChannel('tr.gov.egm.polis_radyosu/spectrum');
 
 // Tasarım renk paleti
 const bgDarkTop = Color(0xFF061124);
@@ -233,6 +234,12 @@ class _HomeState extends State<Home>
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
   StreamSubscription<void>? _noisySub;
+  StreamSubscription<dynamic>? _spectrumSub;
+  StreamSubscription<int?>? _sessionIdSub;
+  final ValueNotifier<List<double>> _spectrumNotifier =
+      ValueNotifier<List<double>>(List<double>.filled(32, 0.0));
+  bool _hasRealSpectrum = false;
+  int? _lastAudioSessionId;
 
   @override
   void initState() {
@@ -275,6 +282,27 @@ class _HomeState extends State<Home>
     await _configureAudioSession();
     await _checkBatteryOptimization();
 
+    if (Platform.isAndroid) {
+      _spectrumSub = _spectrumChannel.receiveBroadcastStream().listen(
+        (dynamic data) {
+          if (data is List && data.length == 32) {
+            _hasRealSpectrum = true;
+            _spectrumNotifier.value =
+                data.map((e) => (e as num).toDouble()).toList();
+          }
+        },
+        onError: (_) {},
+      );
+      _sessionIdSub = player.androidAudioSessionIdStream.listen((sid) {
+        if (sid != null && sid != 0) {
+          _lastAudioSessionId = sid;
+          if (_wantPlay && player.playing) {
+            _startSpectrum(sid);
+          }
+        }
+      });
+    }
+
     _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
@@ -291,8 +319,13 @@ class _HomeState extends State<Home>
     _stateSub = player.playerStateStream.listen((state) {
       if (state.playing && state.processingState == ProcessingState.ready) {
         if (!_waveCtrl.isAnimating) _waveCtrl.repeat();
+        final sid = player.androidAudioSessionId ?? _lastAudioSessionId;
+        if (sid != null && sid != 0) {
+          _startSpectrum(sid);
+        }
       } else {
         if (_waveCtrl.isAnimating) _waveCtrl.stop();
+        _stopSpectrum();
       }
 
       if (!_wantPlay) {
@@ -471,6 +504,21 @@ class _HomeState extends State<Home>
     }
   }
 
+  Future<void> _startSpectrum(int sessionId) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _bgChannel.invokeMethod('startSpectrum', sessionId);
+    } catch (_) {}
+  }
+
+  Future<void> _stopSpectrum() async {
+    _spectrumNotifier.value = List<double>.filled(32, 0.0);
+    if (!Platform.isAndroid) return;
+    try {
+      await _bgChannel.invokeMethod('stopSpectrum');
+    } catch (_) {}
+  }
+
   Future<void> _stopPlayback() async {
     _wantPlay = false;
     _reconnecting = false;
@@ -478,6 +526,7 @@ class _HomeState extends State<Home>
     _retryCount = 0;
     _reconnectTimer?.cancel();
     _bufferingWatchdog?.cancel();
+    await _stopSpectrum();
     await _setLocks(false);
     try {
       await player.stop();
@@ -489,6 +538,7 @@ class _HomeState extends State<Home>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _waveCtrl.dispose();
+    _spectrumNotifier.dispose();
     _clockTimer?.cancel();
     _reconnectTimer?.cancel();
     _bufferingWatchdog?.cancel();
@@ -496,6 +546,9 @@ class _HomeState extends State<Home>
     _stateSub?.cancel();
     _interruptionSub?.cancel();
     _noisySub?.cancel();
+    _spectrumSub?.cancel();
+    _sessionIdSub?.cancel();
+    _stopSpectrum();
     _setLocks(false);
     player.dispose();
     super.dispose();
@@ -1394,15 +1447,20 @@ class _HomeState extends State<Home>
                                     child: Stack(
                                       alignment: Alignment.center,
                                       children: [
-                                        // Dairesel + yatay animasyonlu ses dalgaları
+                                        // Dairesel + yatay gerçek sese duyarlı spektrum
                                         AnimatedBuilder(
-                                          animation: _waveCtrl,
-                                          builder: (_, __) => CustomPaint(
+                                          animation: Listenable.merge(
+                                              [_waveCtrl, _spectrumNotifier]),
+                                          builder: (context, child) =>
+                                              CustomPaint(
                                             size: const Size(
                                                 double.infinity, 215),
                                             painter: _EqualizerPainter(
                                               phase: _waveCtrl.value,
                                               active: isLivePlaying,
+                                              spectrum: _spectrumNotifier.value,
+                                              hasRealSpectrum: _hasRealSpectrum,
+                                              volume: _volume,
                                             ),
                                           ),
                                         ),
@@ -2024,32 +2082,72 @@ class _AmbientBgPainter extends CustomPainter {
 class _EqualizerPainter extends CustomPainter {
   final double phase;
   final bool active;
-  const _EqualizerPainter({required this.phase, required this.active});
+  final List<double> spectrum;
+  final bool hasRealSpectrum;
+  final double volume;
+
+  const _EqualizerPainter({
+    required this.phase,
+    required this.active,
+    required this.spectrum,
+    required this.hasRealSpectrum,
+    required this.volume,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final t = phase * 2 * math.pi;
+    final volScale = active ? (0.18 + 0.82 * volume) : 1.0;
 
-    // İnce dış halkalar
+    // Bas enerjisi (ilk 6 bant ortalaması) - halkaya nefes efekti verir
+    double bass = 0.0;
+    if (active && hasRealSpectrum && spectrum.length >= 6) {
+      for (int i = 0; i < 6; i++) {
+        bass += spectrum[i];
+      }
+      bass = (bass / 6.0) * volScale;
+    } else if (active) {
+      bass = (0.35 + 0.25 * math.sin(t).abs()) * volScale;
+    }
+
+    // Dinamik dış halkalar
+    final innerRingR = 71.0 + bass * 4.5;
+    final outerRingR = 91.0 + bass * 7.0;
     final ringPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = accentCyan.withAlpha(65);
-    canvas.drawCircle(center, 72, ringPaint);
-    canvas.drawCircle(center, 92, ringPaint..color = accentBlue.withAlpha(35));
+      ..strokeWidth = 1.4 + bass * 1.1
+      ..color = accentCyan.withAlpha((65 + bass * 115).round().clamp(40, 220));
+    canvas.drawCircle(center, innerRingR, ringPaint);
+    canvas.drawCircle(
+      center,
+      outerRingR,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = accentBlue.withAlpha((35 + bass * 85).round().clamp(25, 160)),
+    );
 
-    // Dairesel radyal ekolayzır çubukları
+    // Dairesel 64 çubuklu spektrum (32 FFT bandı simetrik dağılımlı)
     const count = 64;
     for (int i = 0; i < count; i++) {
-      final angle = (i / count) * 2 * math.pi;
-      final wave = active
-          ? 0.45 +
-              0.35 * math.sin(t + i * 0.45) +
-              0.20 * math.cos(t * 2 - i * 0.8)
-          : 0.25 + 0.18 * math.sin(i * 0.6);
-      final barLen = 8 + wave.abs() * (active ? 22 : 12);
-      final r1 = 74.0;
+      final angle = (i / count) * 2 * math.pi - math.pi / 2;
+      double amp;
+      if (active && hasRealSpectrum && spectrum.length >= 32) {
+        // Sağ ve sol yarım çemberde simetrik frekans dağılımı
+        final mirrorIdx = i < 32 ? i : (63 - i);
+        amp = (spectrum[mirrorIdx] * volScale).clamp(0.0, 1.0);
+      } else if (active) {
+        amp = (0.35 +
+                0.35 * math.sin(t + i * 0.45).abs() +
+                0.20 * math.cos(t * 2 - i * 0.8).abs()) *
+            volScale;
+      } else {
+        amp = 0.12 + 0.10 * math.sin(i * 0.6).abs();
+      }
+
+      final barLen = 6.0 + amp * (active ? 30.0 : 10.0);
+      final r1 = innerRingR + 2.0;
       final r2 = r1 + barLen;
       final p1 = Offset(
         center.dx + r1 * math.cos(angle),
@@ -2065,26 +2163,35 @@ class _EqualizerPainter extends CustomPainter {
         (math.sin(angle) + 1) / 2,
       )!;
       final paint = Paint()
-        ..color = color.withAlpha(active ? 200 : 115)
-        ..strokeWidth = 2.2
+        ..color = color
+            .withAlpha(active ? (135 + amp * 115).round().clamp(110, 255) : 95)
+        ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(p1, p2, paint);
     }
 
-    // Sol ve sağa uzanan yatay ses dalgaları
-    final sideCount = 12;
+    // Sol ve sağa uzanan yatay spektrum dalgaları
+    const sideCount = 12;
     for (final dir in [-1.0, 1.0]) {
       for (int i = 0; i < sideCount; i++) {
         final x = center.dx + dir * (104 + i * 7.0);
         if (x < 6 || x > size.width - 6) continue;
-        final decay = (1.0 - i / sideCount).clamp(0.15, 1.0);
-        final amp = active
-            ? (0.35 + 0.65 * math.sin(t * 1.5 - i * 0.65).abs()) * decay
-            : (0.25 + 0.3 * math.cos(i * 0.7).abs()) * decay;
-        final halfH = 6 + amp * (active ? 34 : 20);
+        final decay = (1.0 - i / sideCount).clamp(0.18, 1.0);
+        double amp;
+        if (active && hasRealSpectrum && spectrum.length >= 32) {
+          final bandIdx = ((i * 2.4).round()).clamp(0, 31);
+          amp = (spectrum[bandIdx] * volScale).clamp(0.0, 1.0) * decay;
+        } else if (active) {
+          amp = (0.30 + 0.65 * math.sin(t * 1.5 - i * 0.65).abs()) *
+              decay *
+              volScale;
+        } else {
+          amp = (0.18 + 0.22 * math.cos(i * 0.7).abs()) * decay;
+        }
+        final halfH = 5.0 + amp * (active ? 44.0 : 18.0);
         final color = Color.lerp(accentCyan, accentPurple, i / sideCount)!;
         final paint = Paint()
-          ..color = color.withAlpha((185 * decay).round())
+          ..color = color.withAlpha((195 * decay).round())
           ..strokeWidth = 2.6
           ..strokeCap = StrokeCap.round;
         canvas.drawLine(
@@ -2098,5 +2205,10 @@ class _EqualizerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _EqualizerPainter old) =>
-      old.phase != phase || old.active != active;
+      old.phase != phase ||
+      old.active != active ||
+      old.volume != volume ||
+      old.hasRealSpectrum != hasRealSpectrum ||
+      old.spectrum != spectrum;
 }
+

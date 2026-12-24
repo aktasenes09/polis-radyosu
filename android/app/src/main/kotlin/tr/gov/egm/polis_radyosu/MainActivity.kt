@@ -1,23 +1,56 @@
 package tr.gov.egm.polis_radyosu
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.audiofx.Visualizer
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import kotlin.math.hypot
+import kotlin.math.ln
 
 class MainActivity : AudioServiceActivity() {
     private val channelName = "tr.gov.egm.polis_radyosu/background"
+    private val spectrumChannelName = "tr.gov.egm.polis_radyosu/spectrum"
+    private val recordAudioReqCode = 4102
+
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
+    private var visualizer: Visualizer? = null
+    private var spectrumSink: EventChannel.EventSink? = null
+    private var pendingSessionId: Int? = null
+    private var permissionRequestedOnce = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val smoothed = DoubleArray(32)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, spectrumChannelName)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    spectrumSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    spectrumSink = null
+                    stopVisualizer()
+                }
+            })
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -27,6 +60,16 @@ class MainActivity : AudioServiceActivity() {
                     }
                     "releaseLocks" -> {
                         releaseLocks()
+                        result.success(true)
+                    }
+                    "startSpectrum" -> {
+                        val sessionId = (call.arguments as? Int) ?: 0
+                        startSpectrum(sessionId)
+                        result.success(true)
+                    }
+                    "stopSpectrum" -> {
+                        pendingSessionId = null
+                        stopVisualizer()
                         result.success(true)
                     }
                     "isIgnoringBatteryOptimizations" -> {
@@ -52,6 +95,111 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun startSpectrum(sessionId: Int) {
+        pendingSessionId = sessionId
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!granted) {
+            if (!permissionRequestedOnce) {
+                permissionRequestedOnce = true
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.RECORD_AUDIO),
+                    recordAudioReqCode
+                )
+            }
+            return
+        }
+        startVisualizer(sessionId)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == recordAudioReqCode &&
+            grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingSessionId?.let { startVisualizer(it) }
+        }
+    }
+
+    private fun startVisualizer(sessionId: Int) {
+        stopVisualizer()
+        try {
+            val vis = Visualizer(sessionId)
+            val range = Visualizer.getCaptureSizeRange()
+            val captureSize = range[1].coerceAtMost(512).coerceAtLeast(range[0])
+            vis.captureSize = captureSize
+            val rate = (Visualizer.getMaxCaptureRate() / 2).coerceAtLeast(10000)
+
+            vis.setDataCaptureListener(
+                object : Visualizer.OnDataCaptureListener {
+                    override fun onWaveFormDataCapture(
+                        v: Visualizer?,
+                        waveform: ByteArray?,
+                        samplingRate: Int
+                    ) {}
+
+                    override fun onFftDataCapture(
+                        v: Visualizer?,
+                        fft: ByteArray?,
+                        samplingRate: Int
+                    ) {
+                        if (fft == null || fft.size < 4) return
+                        val sink = spectrumSink ?: return
+                        val nBins = fft.size / 2
+                        val bands = DoubleArray(32)
+                        for (b in 0 until 32) {
+                            val startBin = (1 + (b * (nBins - 2)) / 32).coerceIn(1, nBins - 1)
+                            val endBin = (1 + ((b + 1) * (nBins - 2)) / 32).coerceIn(startBin + 1, nBins)
+                            var sum = 0.0
+                            var count = 0
+                            for (k in startBin until endBin) {
+                                val r = fft[2 * k].toDouble()
+                                val im = fft[2 * k + 1].toDouble()
+                                sum += hypot(r, im)
+                                count++
+                            }
+                            val avg = if (count > 0) sum / count else 0.0
+                            // Logaritmik ölçekleme (0.0 .. 1.0)
+                            val norm = (ln(1.0 + avg * 1.4) / 4.2).coerceIn(0.0, 1.0)
+                            smoothed[b] = smoothed[b] * 0.45 + norm * 0.55
+                            bands[b] = smoothed[b]
+                        }
+                        mainHandler.post {
+                            try {
+                                sink.success(bands.toList())
+                            } catch (_: Exception) {}
+                        }
+                    }
+                },
+                rate,
+                false,
+                true
+            )
+            vis.enabled = true
+            visualizer = vis
+        } catch (_: Exception) {
+            stopVisualizer()
+        }
+    }
+
+    private fun stopVisualizer() {
+        try {
+            visualizer?.enabled = false
+            visualizer?.release()
+        } catch (_: Exception) {}
+        visualizer = null
+        for (i in smoothed.indices) smoothed[i] = 0.0
     }
 
     private fun acquireLocks() {
@@ -81,7 +229,7 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
             if (wakeLock?.isHeld == false) {
-                wakeLock?.acquire(6 * 60 * 60 * 1000L) // En fazla 6 saat güvenlik sınırı
+                wakeLock?.acquire(6 * 60 * 60 * 1000L)
             }
         } catch (_: Exception) {}
     }
@@ -96,6 +244,7 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onDestroy() {
+        stopVisualizer()
         releaseLocks()
         super.onDestroy()
     }
