@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,8 @@ import 'reminders.dart';
 import 'schedule_data.dart';
 
 const streamUrl = 'https://m.egm.gov.tr:8093/;';
+const tsmStreamUrl = 'https://m.egm.gov.tr:8095/;';
+const tsmStreamFallbackUrl = 'https://m.egm.gov.tr:8095/';
 const radioName = 'Türkiye Polis Radyosu';
 const whatsappUrl = 'https://wa.me/905521550006';
 const instagramUrl = 'https://www.instagram.com/polisradyosutr';
@@ -38,6 +41,16 @@ const accentPurple = Color(0xFF7B76FF);
 const liveRed = Color(0xFFE53935);
 const amberBorder = Color(0xFFE89B42);
 const textMuted = Color(0xFF93ABC9);
+
+String _trNorm(String input) => input
+    .replaceAll('İ', 'i')
+    .replaceAll('I', 'ı')
+    .replaceAll('Ğ', 'ğ')
+    .replaceAll('Ü', 'ü')
+    .replaceAll('Ş', 'ş')
+    .replaceAll('Ö', 'ö')
+    .replaceAll('Ç', 'ç')
+    .toLowerCase();
 
 Future<void> openLink(BuildContext context, String url) async {
   final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -68,6 +81,11 @@ Future<List<Freq>> loadFreqs() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) => true;
+
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
@@ -108,105 +126,78 @@ class Splash extends StatefulWidget {
   State<Splash> createState() => _SplashState();
 }
 
-class _SplashState extends State<Splash> {
-  static const line1 = radioName;
-  static const line2 = 'Huzurun ve Güvenin Sesi';
-  double logoOpacity = 0;
-  int n1 = 0, n2 = 0;
-  Timer? timer;
+class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+  late final Animation<double> _opacity;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => logoOpacity = 1);
-    });
-    Future.delayed(const Duration(milliseconds: 900), _type);
-  }
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1150),
+    );
+    _scale = Tween<double>(begin: 0.72, end: 1.45).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOutCubic),
+    );
+    _opacity = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.0, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 38,
+      ),
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 27,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 0.0)
+            .chain(CurveTween(curve: Curves.easeIn)),
+        weight: 35,
+      ),
+    ]).animate(_ctrl);
 
-  void _type() {
-    timer = Timer.periodic(const Duration(milliseconds: 55), (t) {
-      if (!mounted) return t.cancel();
-      setState(() {
-        if (n1 < line1.length) {
-          n1++;
-        } else if (n2 < line2.length) {
-          n2++;
-        } else {
-          t.cancel();
-          Future.delayed(const Duration(milliseconds: 800), () {
-            if (!mounted) return;
-            Navigator.of(context).pushReplacement(PageRouteBuilder(
-              pageBuilder: (context, animation, secondaryAnimation) =>
-                  const Home(),
-              transitionsBuilder:
-                  (context, animation, secondaryAnimation, child) =>
-                      FadeTransition(opacity: animation, child: child),
-            ));
-          });
-        }
-      });
+    _ctrl.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        Navigator.of(context).pushReplacement(PageRouteBuilder(
+          transitionDuration: const Duration(milliseconds: 300),
+          pageBuilder: (context, animation, secondaryAnimation) => const Home(),
+          transitionsBuilder:
+              (context, animation, secondaryAnimation, child) =>
+                  FadeTransition(opacity: animation, child: child),
+        ));
+      }
     });
+    _ctrl.forward();
   }
 
   @override
   void dispose() {
-    timer?.cancel();
+    _ctrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final cursor = (n1 < line1.length || n2 < line2.length) ? '|' : '';
     final size = MediaQuery.of(context).size;
-    final logoSize = (size.shortestSide * 0.42).clamp(110.0, 200.0);
+    final logoSize = (size.shortestSide * 0.44).clamp(130.0, 210.0);
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedOpacity(
-                  opacity: logoOpacity,
-                  duration: const Duration(milliseconds: 850),
-                  child: Image.asset(
-                    'assets/tpr_logo.png',
-                    width: logoSize,
-                    height: logoSize,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                SizedBox(
-                  height: 34,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      line1.substring(0, n1) + (n2 == 0 ? cursor : ''),
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0B2A5B),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 26,
-                  child: Text(
-                    line2.substring(0, n2) + (n2 > 0 ? cursor : ''),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontStyle: FontStyle.italic,
-                      color: Colors.black54,
-                    ),
-                  ),
-                ),
-              ],
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, child) => Opacity(
+            opacity: _opacity.value,
+            child: Transform.scale(
+              scale: _scale.value,
+              child: child,
             ),
+          ),
+          child: Image.asset(
+            'assets/tpr_logo.png',
+            width: logoSize,
+            height: logoSize,
           ),
         ),
       ),
@@ -228,6 +219,7 @@ class _HomeState extends State<Home>
   final ReminderService _reminders = ReminderService();
   final StreamRecorder _recorder = StreamRecorder();
   String? _playingRecPath;
+  bool _isTsm = false;
 
   List<Freq> freqs = [];
   Set<String> favs = {};
@@ -491,25 +483,33 @@ class _HomeState extends State<Home>
     } catch (_) {}
   }
 
-  Future<void> _connectAndPlay() async {
+  String get _activeStreamUrl => _isTsm ? tsmStreamUrl : streamUrl;
+
+  Future<void> _connectAndPlay({bool useTsmFallback = false}) async {
     if (!_wantPlay) return;
     _bufferingWatchdog?.cancel();
     _reconnectTimer?.cancel();
     _reconnecting = true;
     await _setLocks(true);
+    final url = _isTsm
+        ? (useTsmFallback ? tsmStreamFallbackUrl : tsmStreamUrl)
+        : streamUrl;
+    final artistLabel = _isTsm
+        ? 'TSM Yayın'
+        : (getCurrentScheduleSlot()?.title ?? 'Canlı Yayın');
     try {
       await player.stop();
       await player.setAudioSource(
         AudioSource.uri(
-          Uri.parse(streamUrl),
+          Uri.parse(url),
           headers: const {
             'Cache-Control': 'no-cache',
             'Icy-MetaData': '1',
           },
           tag: MediaItem(
-            id: streamUrl,
-            title: radioName,
-            artist: getCurrentScheduleSlot()?.title ?? 'Canlı Yayın',
+            id: url,
+            title: _isTsm ? '$radioName • TSM' : radioName,
+            artist: artistLabel,
             artUri: _artUri,
           ),
         ),
@@ -525,6 +525,10 @@ class _HomeState extends State<Home>
         }
       }));
     } catch (_) {
+      if (_isTsm && !useTsmFallback && _wantPlay) {
+        await _connectAndPlay(useTsmFallback: true);
+        return;
+      }
       if (_wantPlay) {
         _scheduleReconnect('Bağlantı kurulamadı, tekrar deneniyor...');
       }
@@ -624,7 +628,7 @@ class _HomeState extends State<Home>
     });
 
     await _recorder.start(
-      url: streamUrl,
+      url: _activeStreamUrl,
       onUpdate: () {
         if (mounted) setState(() {});
       },
@@ -642,7 +646,9 @@ class _HomeState extends State<Home>
   Future<void> _togglePlay() async {
     if (_wantPlay) {
       await _stopPlayback();
+      if (mounted && _isTsm) setState(() => _isTsm = false);
     } else {
+      _isTsm = false;
       _wantPlay = true;
       _retryCount = 0;
       if (mounted) setState(() => statusMessage = 'Bağlanıyor...');
@@ -650,14 +656,17 @@ class _HomeState extends State<Home>
     }
   }
 
-  Future<void> _startNationalStream() async {
-    if (_wantPlay) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ulusal yayın canlı olarak çalıyor')),
-      );
+  Future<void> _startTsmStream() async {
+    if (_wantPlay && _isTsm) {
+      await _stopPlayback();
+      if (mounted) setState(() => _isTsm = false);
       return;
     }
-    await _togglePlay();
+    _isTsm = true;
+    _wantPlay = true;
+    _retryCount = 0;
+    if (mounted) setState(() => statusMessage = 'TSM Yayına bağlanıyor...');
+    await _connectAndPlay();
   }
 
   void _setVolume(double value) {
@@ -705,6 +714,11 @@ class _HomeState extends State<Home>
   // ---------------- POP-UP SEKMELER ----------------
 
   Future<void> _openFrequenciesSheet({bool initialOnlyFavs = false}) async {
+    if (freqs.isEmpty) {
+      freqs = await loadFreqs();
+      if (mounted) setState(() {});
+    }
+    if (!mounted) return;
     String q = '';
     bool onlyFavs = initialOnlyFavs;
     await showModalBottomSheet<void>(
@@ -713,10 +727,11 @@ class _HomeState extends State<Home>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) {
-          final lq = q.toLowerCase();
+          final lq = _trNorm(q.trim());
           final items = freqs.where((f) {
             if (onlyFavs && !favs.contains(f.key)) return false;
-            return '${f.il} ${f.ilce}'.toLowerCase().contains(lq) ||
+            if (lq.isEmpty) return true;
+            return _trNorm('${f.il} ${f.ilce}').contains(lq) ||
                 f.mhz.contains(lq);
           }).toList();
 
@@ -1329,38 +1344,34 @@ class _HomeState extends State<Home>
                 Navigator.pop(context);
               }),
               _drawerTile(Icons.radio_rounded, 'Frekanslar', () {
-                Navigator.pop(context);
-                _openFrequenciesSheet();
+                _openFromDrawer(() => _openFrequenciesSheet());
               }),
-              _drawerTile(Icons.satellite_alt_rounded, 'Ulusal Yayın', () {
-                Navigator.pop(context);
-                _startNationalStream();
+              _drawerTile(Icons.music_note_rounded, 'TSM Yayın', () {
+                _openFromDrawer(_startTsmStream);
               }),
               _drawerTile(Icons.calendar_month_rounded, 'Programlar', () {
-                Navigator.pop(context);
-                _openProgramsSheet();
+                _openFromDrawer(_openProgramsSheet);
               }),
               _drawerTile(Icons.sensors_rounded, 'Yayın Akışı', () {
-                Navigator.pop(context);
-                _openScheduleSheet();
+                _openFromDrawer(() => _openScheduleSheet());
               }),
               _drawerTile(Icons.star_rounded, 'Favori Frekanslar', () {
-                Navigator.pop(context);
-                _openFrequenciesSheet(initialOnlyFavs: true);
+                _openFromDrawer(
+                    () => _openFrequenciesSheet(initialOnlyFavs: true));
               }),
               _drawerTile(
                   Icons.notifications_active_rounded, 'Hatırlatıcılarım', () {
-                Navigator.pop(context);
-                _openRemindersSheet();
+                _openFromDrawer(_openRemindersSheet);
               }),
               _drawerTile(Icons.mic_rounded, 'Kayıtlarım', () {
-                Navigator.pop(context);
-                _openRecordingsSheet();
+                _openFromDrawer(_openRecordingsSheet);
               }),
               _drawerTile(Icons.safety_check_rounded,
                   'Trafik Kuralları & Cezalar', () {
-                Navigator.pop(context);
-                _openTrafficRulesSheet();
+                _openFromDrawer(_openTrafficRulesSheet);
+              }),
+              _drawerTile(Icons.public_rounded, 'Sosyal Medyada Biz', () {
+                _openFromDrawer(_openSocialMediaSheet);
               }),
               if (_batteryOptimized) ...[
                 Divider(color: cardBorder.withAlpha(120)),
@@ -1368,8 +1379,7 @@ class _HomeState extends State<Home>
                   Icons.battery_saver_rounded,
                   'Pil Kısıtlamasını Kaldır',
                   () {
-                    Navigator.pop(context);
-                    _requestBatteryExemption();
+                    _openFromDrawer(_requestBatteryExemption);
                   },
                 ),
               ],
@@ -1377,6 +1387,13 @@ class _HomeState extends State<Home>
           ),
         ),
       );
+
+  void _openFromDrawer(VoidCallback action) {
+    Navigator.pop(context);
+    Future.delayed(const Duration(milliseconds: 180), () {
+      if (mounted) action();
+    });
+  }
 
   Future<void> _openRecordingsSheet() async {
     Future<List<RecordingEntry>> loader = _recorder.listRecordings();
@@ -1463,7 +1480,7 @@ class _HomeState extends State<Home>
                           _playingRecPath = null;
                           if (ctx.mounted) setModal(() {});
                         }
-                      });
+                      }).catchError((_) {});
                     } catch (e) {
                       _playingRecPath = null;
                       if (ctx.mounted) setModal(() {});
@@ -2083,22 +2100,42 @@ class _HomeState extends State<Home>
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                active ? 'Şu An Çalıyor' : 'Dinlemek İçin Dokunun',
-                style: const TextStyle(color: textMuted, fontSize: 12.5),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                nowPlayingText,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
+              if (_isTsm && active) ...[
+                const Text(
+                  'TSM Yayın',
+                  style: TextStyle(color: accentCyan, fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
-              ),
+                if (statusMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      statusMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ] else ...[
+                Text(
+                  active ? 'Şu An Çalıyor' : 'Dinlemek İçin Dokunun',
+                  style: const TextStyle(color: textMuted, fontSize: 12.5),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  nowPlayingText,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ],
           );
         },
@@ -2167,9 +2204,10 @@ class _HomeState extends State<Home>
               const SizedBox(width: 10),
               Expanded(
                 child: _MenuCard(
-                  icon: Icons.satellite_alt_rounded,
-                  label: 'Ulusal Yayın',
-                  onTap: _startNationalStream,
+                  icon: Icons.music_note_rounded,
+                  label: 'TSM Yayın',
+                  highlighted: _isTsm && _wantPlay,
+                  onTap: _startTsmStream,
                 ),
               ),
             ],
@@ -2273,138 +2311,256 @@ class _HomeState extends State<Home>
         ),
       );
 
-  Widget _buildSocialBar() => Row(
-        children: [
-          Expanded(
-            child: _SocialTile(
-              tooltip: 'WhatsApp',
-              onTap: () => openLink(context, whatsappUrl),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF25D366),
-                  shape: BoxShape.circle,
+  Widget _buildSocialBar() => Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: _openSocialMediaSheet,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              color: cardSurface.withAlpha(220),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: cardBorder.withAlpha(190)),
+            ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.public_rounded, color: accentCyan, size: 22),
+                SizedBox(width: 10),
+                Text(
+                  'Sosyal Medyada Biz',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.3,
+                  ),
                 ),
-                child: const Icon(Icons.chat_rounded,
-                    color: Colors.white, size: 17),
-              ),
+                SizedBox(width: 8),
+                Icon(Icons.keyboard_arrow_up_rounded,
+                    color: accentCyan, size: 22),
+              ],
             ),
           ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _SocialTile(
-              tooltip: 'Instagram',
-              onTap: () => openLink(context, instagramUrl),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  gradient: const LinearGradient(
-                    begin: Alignment.bottomLeft,
-                    end: Alignment.topRight,
-                    colors: [
-                      Color(0xFFFEDA75),
-                      Color(0xFFD62976),
-                      Color(0xFF4F5BD5),
+        ),
+      );
+
+  Future<void> _openSocialMediaSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF0E2142), Color(0xFF071326)],
+              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              border: Border(top: BorderSide(color: cardBorder, width: 1.2)),
+            ),
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: cardBorder,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Icon(Icons.public_rounded,
+                          color: accentCyan, size: 24),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Sosyal Medyada Biz',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              'Resmi iletişim ve sosyal medya hesaplarımız',
+                              style: TextStyle(color: textMuted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded, color: textMuted),
+                      ),
                     ],
                   ),
-                ),
-                child: const Icon(Icons.camera_alt_rounded,
-                    color: Colors.white, size: 17),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _SocialTile(
-              tooltip: 'Facebook',
-              onTap: () => openLink(context, facebookUrl),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1877F2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: Text(
-                    'f',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      height: 1.0,
-                    ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SocialTile(
+                          tooltip: 'WhatsApp',
+                          label: 'WhatsApp',
+                          onTap: () => openLink(context, whatsappUrl),
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF25D366),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.chat_rounded,
+                                color: Colors.white, size: 18),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _SocialTile(
+                          tooltip: 'Instagram',
+                          label: 'Instagram',
+                          onTap: () => openLink(context, instagramUrl),
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              gradient: const LinearGradient(
+                                begin: Alignment.bottomLeft,
+                                end: Alignment.topRight,
+                                colors: [
+                                  Color(0xFFFEDA75),
+                                  Color(0xFFD62976),
+                                  Color(0xFF4F5BD5),
+                                ],
+                              ),
+                            ),
+                            child: const Icon(Icons.camera_alt_rounded,
+                                color: Colors.white, size: 18),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _SocialTile(
+                          tooltip: 'Facebook',
+                          label: 'Facebook',
+                          onTap: () => openLink(context, facebookUrl),
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF1877F2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Center(
+                              child: Text(
+                                'f',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.0,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _SocialTile(
-              tooltip: 'X',
-              onTap: () => openLink(context, xUrl),
-              child: const Text(
-                '𝕏',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                  height: 1.0,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _SocialTile(
-              tooltip: 'YouTube',
-              onTap: () => openLink(context, youtubeUrl),
-              child: Container(
-                width: 30,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF0000),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.play_arrow_rounded,
-                    color: Colors.white, size: 18),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _SocialTile(
-              tooltip: 'NSosyal',
-              onTap: () => openLink(context, nsosyalUrl),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  gradient: const LinearGradient(
-                    colors: [accentCyan, accentBlue],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SocialTile(
+                          tooltip: 'X',
+                          label: 'X',
+                          onTap: () => openLink(context, xUrl),
+                          child: const Text(
+                            '𝕏',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w700,
+                              height: 1.0,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _SocialTile(
+                          tooltip: 'YouTube',
+                          label: 'YouTube',
+                          onTap: () => openLink(context, youtubeUrl),
+                          child: Container(
+                            width: 34,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF0000),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Icon(Icons.play_arrow_rounded,
+                                color: Colors.white, size: 19),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _SocialTile(
+                          tooltip: 'NSosyal',
+                          label: 'NSosyal',
+                          onTap: () => openLink(context, nsosyalUrl),
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              gradient: const LinearGradient(
+                                colors: [accentCyan, accentBlue],
+                              ),
+                            ),
+                            child: const Center(
+                              child: Text(
+                                'N',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.0,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                child: const Center(
-                  child: Text(
-                    'N',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                      height: 1.0,
-                    ),
-                  ),
-                ),
+                ],
               ),
             ),
           ),
-        ],
-      );
+        ),
+      ),
+    );
+  }
 
   Widget _buildBatteryHint() => _batteryOptimized
       ? Padding(
@@ -2557,10 +2713,12 @@ class _MenuCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool highlighted;
   const _MenuCard({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.highlighted = false,
   });
 
   @override
@@ -2572,9 +2730,14 @@ class _MenuCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             decoration: BoxDecoration(
-              color: cardSurface.withAlpha(215),
+              color: highlighted
+                  ? accentBlue.withAlpha(65)
+                  : cardSurface.withAlpha(215),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: cardBorder.withAlpha(180)),
+              border: Border.all(
+                color: highlighted ? accentCyan : cardBorder.withAlpha(180),
+                width: highlighted ? 1.5 : 1.0,
+              ),
             ),
             child: Row(
               children: [
@@ -2601,12 +2764,14 @@ class _MenuCard extends StatelessWidget {
 
 class _SocialTile extends StatelessWidget {
   final String tooltip;
+  final String? label;
   final VoidCallback onTap;
   final Widget child;
   const _SocialTile({
     required this.tooltip,
     required this.onTap,
     required this.child,
+    this.label,
   });
 
   @override
@@ -2618,13 +2783,29 @@ class _SocialTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             onTap: onTap,
             child: Container(
-              height: 48,
+              height: label != null ? 74 : 48,
               decoration: BoxDecoration(
                 color: cardSurface.withAlpha(215),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: cardBorder.withAlpha(170)),
               ),
-              child: Center(child: child),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  child,
+                  if (label != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      label!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),

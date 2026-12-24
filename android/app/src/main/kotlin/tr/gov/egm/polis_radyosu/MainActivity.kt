@@ -34,9 +34,26 @@ class MainActivity : AudioServiceActivity() {
     private var visualizer: Visualizer? = null
     private var spectrumSink: EventChannel.EventSink? = null
     private var pendingSessionId: Int? = null
+    private var isResumed = true
     private var permissionRequestedOnce = false
+    private val visLock = Any()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val smoothed = DoubleArray(32)
+
+    override fun onResume() {
+        super.onResume()
+        isResumed = true
+        val sid = pendingSessionId
+        if (sid != null && sid != 0) {
+            startSpectrum(sid)
+        }
+    }
+
+    override fun onPause() {
+        isResumed = false
+        stopVisualizer()
+        super.onPause()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -137,6 +154,7 @@ class MainActivity : AudioServiceActivity() {
 
     private fun startSpectrum(sessionId: Int) {
         pendingSessionId = sessionId
+        if (!isResumed) return
         val granted = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.RECORD_AUDIO
@@ -145,11 +163,13 @@ class MainActivity : AudioServiceActivity() {
         if (!granted) {
             if (!permissionRequestedOnce) {
                 permissionRequestedOnce = true
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.RECORD_AUDIO),
-                    recordAudioReqCode
-                )
+                try {
+                    ActivityCompat.requestPermissions(
+                        this,
+                        arrayOf(Manifest.permission.RECORD_AUDIO),
+                        recordAudioReqCode
+                    )
+                } catch (_: Throwable) {}
             }
             return
         }
@@ -164,78 +184,94 @@ class MainActivity : AudioServiceActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == recordAudioReqCode &&
             grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
+            grantResults[0] == PackageManager.PERMISSION_GRANTED &&
+            isResumed
         ) {
             pendingSessionId?.let { startVisualizer(it) }
         }
     }
 
     private fun startVisualizer(sessionId: Int) {
-        stopVisualizer()
-        try {
-            val vis = Visualizer(sessionId)
-            val range = Visualizer.getCaptureSizeRange()
-            val captureSize = range[1].coerceAtMost(512).coerceAtLeast(range[0])
-            vis.captureSize = captureSize
-            val rate = (Visualizer.getMaxCaptureRate() / 2).coerceAtLeast(10000)
+        synchronized(visLock) {
+            stopVisualizerLocked()
+            if (!isResumed || sessionId == 0) return
+            try {
+                val vis = Visualizer(sessionId)
+                val range = Visualizer.getCaptureSizeRange()
+                val captureSize = range[1].coerceAtMost(512).coerceAtLeast(range[0])
+                vis.captureSize = captureSize
+                val rate = (Visualizer.getMaxCaptureRate() / 2).coerceAtLeast(10000)
 
-            vis.setDataCaptureListener(
-                object : Visualizer.OnDataCaptureListener {
-                    override fun onWaveFormDataCapture(
-                        v: Visualizer?,
-                        waveform: ByteArray?,
-                        samplingRate: Int
-                    ) {}
+                vis.setDataCaptureListener(
+                    object : Visualizer.OnDataCaptureListener {
+                        override fun onWaveFormDataCapture(
+                            v: Visualizer?,
+                            waveform: ByteArray?,
+                            samplingRate: Int
+                        ) {}
 
-                    override fun onFftDataCapture(
-                        v: Visualizer?,
-                        fft: ByteArray?,
-                        samplingRate: Int
-                    ) {
-                        if (fft == null || fft.size < 4) return
-                        val sink = spectrumSink ?: return
-                        val nBins = fft.size / 2
-                        val bands = DoubleArray(32)
-                        for (b in 0 until 32) {
-                            val startBin = (1 + (b * (nBins - 2)) / 32).coerceIn(1, nBins - 1)
-                            val endBin = (1 + ((b + 1) * (nBins - 2)) / 32).coerceIn(startBin + 1, nBins)
-                            var sum = 0.0
-                            var count = 0
-                            for (k in startBin until endBin) {
-                                val r = fft[2 * k].toDouble()
-                                val im = fft[2 * k + 1].toDouble()
-                                sum += hypot(r, im)
-                                count++
-                            }
-                            val avg = if (count > 0) sum / count else 0.0
-                            // Logaritmik ölçekleme (0.0 .. 1.0)
-                            val norm = (ln(1.0 + avg * 1.4) / 4.2).coerceIn(0.0, 1.0)
-                            smoothed[b] = smoothed[b] * 0.45 + norm * 0.55
-                            bands[b] = smoothed[b]
-                        }
-                        mainHandler.post {
+                        override fun onFftDataCapture(
+                            v: Visualizer?,
+                            fft: ByteArray?,
+                            samplingRate: Int
+                        ) {
                             try {
-                                sink.success(bands.toList())
-                            } catch (_: Exception) {}
+                                if (!isResumed || fft == null || fft.size < 4) return
+                                val sink = spectrumSink ?: return
+                                val nBins = fft.size / 2
+                                val bands = DoubleArray(32)
+                                for (b in 0 until 32) {
+                                    val startBin = (1 + (b * (nBins - 2)) / 32).coerceIn(1, nBins - 1)
+                                    val endBin = (1 + ((b + 1) * (nBins - 2)) / 32).coerceIn(startBin + 1, nBins)
+                                    var sum = 0.0
+                                    var count = 0
+                                    for (k in startBin until endBin) {
+                                        val r = fft[2 * k].toDouble()
+                                        val im = fft[2 * k + 1].toDouble()
+                                        sum += hypot(r, im)
+                                        count++
+                                    }
+                                    val avg = if (count > 0) sum / count else 0.0
+                                    val norm = (ln(1.0 + avg * 1.4) / 4.2).coerceIn(0.0, 1.0)
+                                    smoothed[b] = smoothed[b] * 0.45 + norm * 0.55
+                                    bands[b] = smoothed[b]
+                                }
+                                val payload = bands.toList()
+                                mainHandler.post {
+                                    try {
+                                        if (isResumed && spectrumSink === sink) {
+                                            sink.success(payload)
+                                        }
+                                    } catch (_: Throwable) {}
+                                }
+                            } catch (_: Throwable) {}
                         }
-                    }
-                },
-                rate,
-                false,
-                true
-            )
-            vis.enabled = true
-            visualizer = vis
-        } catch (_: Exception) {
-            stopVisualizer()
+                    },
+                    rate,
+                    false,
+                    true
+                )
+                vis.enabled = true
+                visualizer = vis
+            } catch (_: Throwable) {
+                stopVisualizerLocked()
+            }
         }
     }
 
     private fun stopVisualizer() {
+        synchronized(visLock) {
+            stopVisualizerLocked()
+        }
+    }
+
+    private fun stopVisualizerLocked() {
         try {
             visualizer?.enabled = false
+        } catch (_: Throwable) {}
+        try {
             visualizer?.release()
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
         visualizer = null
         for (i in smoothed.indices) smoothed[i] = 0.0
     }
