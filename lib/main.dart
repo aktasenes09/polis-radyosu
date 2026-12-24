@@ -646,22 +646,32 @@ class _HomeState extends State<Home>
   Future<void> _togglePlay() async {
     if (_wantPlay) {
       await _stopPlayback();
-      if (mounted && _isTsm) setState(() => _isTsm = false);
     } else {
-      _isTsm = false;
       _wantPlay = true;
       _retryCount = 0;
-      if (mounted) setState(() => statusMessage = 'Bağlanıyor...');
+      if (mounted) {
+        setState(() => statusMessage =
+            _isTsm ? 'TSM Yayına bağlanıyor...' : 'Bağlanıyor...');
+      }
+      await _connectAndPlay();
+    }
+  }
+
+  Future<void> _selectChannel(bool toTsm) async {
+    if (_isTsm == toTsm) return;
+    setState(() {
+      _isTsm = toTsm;
+      if (_wantPlay) {
+        statusMessage = toTsm ? 'TSM Yayına bağlanıyor...' : 'Bağlanıyor...';
+      }
+    });
+    if (_wantPlay) {
+      _retryCount = 0;
       await _connectAndPlay();
     }
   }
 
   Future<void> _startTsmStream() async {
-    if (_wantPlay && _isTsm) {
-      await _stopPlayback();
-      if (mounted) setState(() => _isTsm = false);
-      return;
-    }
     _isTsm = true;
     _wantPlay = true;
     _retryCount = 0;
@@ -2003,7 +2013,144 @@ class _HomeState extends State<Home>
                   ],
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
+              // ULUSAL YAYIN / TSM YAYINI SWITCH ANAHTARI
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: cardSurface.withAlpha(215),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: cardBorder.withAlpha(185)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => _selectChannel(false),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 9, horizontal: 10),
+                            decoration: BoxDecoration(
+                              gradient: !_isTsm
+                                  ? LinearGradient(
+                                      colors: [
+                                        accentBlue.withAlpha(140),
+                                        accentCyan.withAlpha(110),
+                                      ],
+                                    )
+                                  : null,
+                              borderRadius: BorderRadius.circular(24),
+                              border: !_isTsm
+                                  ? Border.all(
+                                      color: accentCyan.withAlpha(220),
+                                      width: 1.2,
+                                    )
+                                  : null,
+                              boxShadow: !_isTsm
+                                  ? [
+                                      BoxShadow(
+                                        color: accentCyan.withAlpha(75),
+                                        blurRadius: 12,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.satellite_alt_rounded,
+                                  size: 17,
+                                  color: !_isTsm ? accentCyan : textMuted,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Ulusal Yayın',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: !_isTsm ? Colors.white : textMuted,
+                                      fontSize: 13,
+                                      fontWeight: !_isTsm
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => _selectChannel(true),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 9, horizontal: 10),
+                            decoration: BoxDecoration(
+                              gradient: _isTsm
+                                  ? LinearGradient(
+                                      colors: [
+                                        accentBlue.withAlpha(140),
+                                        accentCyan.withAlpha(110),
+                                      ],
+                                    )
+                                  : null,
+                              borderRadius: BorderRadius.circular(24),
+                              border: _isTsm
+                                  ? Border.all(
+                                      color: accentCyan.withAlpha(220),
+                                      width: 1.2,
+                                    )
+                                  : null,
+                              boxShadow: _isTsm
+                                  ? [
+                                      BoxShadow(
+                                        color: accentCyan.withAlpha(75),
+                                        blurRadius: 12,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.music_note_rounded,
+                                  size: 17,
+                                  color: _isTsm ? accentCyan : textMuted,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'TSM Yayını',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: _isTsm ? Colors.white : textMuted,
+                                      fontSize: 13,
+                                      fontWeight: _isTsm
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
               // CANLI YAYIN rozeti + Anlık Kaydet butonu yan yana
               Wrap(
                 spacing: 10,
@@ -2099,26 +2246,8 @@ class _HomeState extends State<Home>
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              if (_isTsm && active) ...[
-                const Text(
-                  'TSM Yayın',
-                  style: TextStyle(color: accentCyan, fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-                if (statusMessage != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      statusMessage!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ] else ...[
+              if (!_isTsm) ...[
+                const SizedBox(height: 8),
                 Text(
                   active ? 'Şu An Çalıyor' : 'Dinlemek İçin Dokunun',
                   style: const TextStyle(color: textMuted, fontSize: 12.5),
@@ -2131,8 +2260,19 @@ class _HomeState extends State<Home>
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 15.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ] else if (statusMessage != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  statusMessage!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: accentCyan,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -2192,25 +2332,11 @@ class _HomeState extends State<Home>
 
   Widget _buildMenuGrid() => Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _MenuCard(
-                  icon: Icons.radio_rounded,
-                  label: 'Frekanslar',
-                  onTap: () => _openFrequenciesSheet(),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _MenuCard(
-                  icon: Icons.music_note_rounded,
-                  label: 'TSM Yayın',
-                  highlighted: _isTsm && _wantPlay,
-                  onTap: _startTsmStream,
-                ),
-              ),
-            ],
+          _MenuCard(
+            icon: Icons.radio_rounded,
+            label: 'Frekanslar',
+            centered: true,
+            onTap: () => _openFrequenciesSheet(),
           ),
           const SizedBox(height: 10),
           Row(
@@ -2714,11 +2840,13 @@ class _MenuCard extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final bool highlighted;
+  final bool centered;
   const _MenuCard({
     required this.icon,
     required this.label,
     required this.onTap,
     this.highlighted = false,
+    this.centered = false,
   });
 
   @override
@@ -2728,7 +2856,8 @@ class _MenuCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
             decoration: BoxDecoration(
               color: highlighted
                   ? accentBlue.withAlpha(65)
@@ -2740,21 +2869,36 @@ class _MenuCard extends StatelessWidget {
               ),
             ),
             child: Row(
+              mainAxisAlignment: centered
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
               children: [
                 Icon(icon, color: accentCyan, size: 23),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
+                const SizedBox(width: 10),
+                if (centered)
+                  Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
+                  )
+                else
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
