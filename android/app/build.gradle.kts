@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "tr.gov.egm.polis_radyosu"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
