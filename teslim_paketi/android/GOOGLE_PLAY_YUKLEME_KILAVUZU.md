@@ -80,10 +80,14 @@ build/app/outputs/bundle/release/app-release.aab
    - **Ses İzni (`RECORD_AUDIO`):** Ortam veya mikrofon kaydı **yapılmaz**. Yalnızca Android `Visualizer` API'si üzerinden çalan radyo yayınının canlı spektrum animasyonunu çizmek için kullanılır; kullanıcı izin vermezse uygulama normal çalışmaya devam eder.
 4. **Üretim (Production) → Yeni sürüm oluştur:**
    - `build/app/outputs/bundle/release/app-release.aab` dosyasını yükleyin.
-   - Sürüm notlarını girin (örn: `Türkiye Polis Radyosu resmi mobil uygulaması ilk sürümü.`).
+   - Sürüm notlarını girin (örn: `Türkiye Polis Radyosu resmi mobil uygulaması — canlı yayın, TSM, frekanslar ve Android Auto desteği.`).
    - **İncelemeye gönder** butonuna tıklayın.
+5. **Android Auto Etkinleştirme (Google Play Console):**
+   - **Test ve sürüm → Gelişmiş ayarlar → Form faktörleri (Form factors)** bölümünden **Android Auto** seçeneğini ekleyin.
+   - Uygulamada `automotive_app_desc.xml`, `MediaBrowserService` (Ulusal Yayın ve TSM Yayını tarama listesi), direksiyon tuşları ve Google Asistan sesli arama (`playFromSearch`) halihazırda yapılandırılmıştır.
+   - *Not:* Test APK'sını araçta Play Store dışından denemek için telefonunuzda **Android Auto Ayarları → Sürüm numarasına 10 kez dokun → Geliştirici Ayarları → Bilinmeyen kaynaklar** seçeneğini açabilirsiniz. Play Store'dan yüklendiğinde bu ayara gerek kalmaz.
 
 ---
 
 ## 6. Yeni Sürüm Güncellemelerinde
-Yeni bir güncelleme çıkarken `pubspec.yaml` dosyasındaki `version: 1.0.0+1` satırını artırın (ör. `1.0.1+2`), ardından tekrar `flutter build appbundle --release` çalıştırın.
+Yeni bir güncelleme çıkarken `pubspec.yaml` dosyasındaki `version: 1.1.0+2` satırını artırın (ör. `1.1.1+3`), ardından tekrar `flutter build appbundle --release` çalıştırın.

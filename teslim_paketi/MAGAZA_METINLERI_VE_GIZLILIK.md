@@ -21,6 +21,7 @@ Emniyet Genel Müdürlüğü Türkiye Polis Radyosu'nun resmi mobil uygulaması 
 
 Öne Çıkan Özellikler:
 • Ulusal Canlı Yayın ve TSM Yayını: Tek dokunuşla Ulusal Yayın ile Türk Sanat Müziği (TSM) kanalı arasında geçiş yapın.
+• Android Auto ve Apple CarPlay Desteği: Araç içi ekrandan Ulusal Yayın ve TSM kanallarını güvenle seçin, direksiyon tuşlarıyla kontrol edin.
 • Kesintisiz Arka Plan Dinleme: Ekran kilitliyken veya diğer uygulamalarda gezinirken yayını dinlemeye devam edin; bildirim çubuğundan kolayca kontrol edin.
 • Anlık Yayın Kaydı ve Paylaşım: Dinlediğiniz canlı yayını cihazınıza kaydedin, "Kayıtlarım" bölümünden tekrar dinleyin ve dilediğiniz platformda paylaşın.
 • İl ve İlçe FM Frekansları: Türkiye genelindeki 192 il ve ilçe FM frekansını arayın, favorilerinize ekleyin ve frekans haritasını inceleyin.

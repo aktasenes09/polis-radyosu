@@ -2,23 +2,23 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'audio_handler.dart';
 import 'recorder.dart';
 import 'reminders.dart';
 import 'schedule_data.dart';
 
-const streamUrl = 'https://m.egm.gov.tr:8093/;';
-const tsmStreamUrl = 'https://m.egm.gov.tr:8095/;';
-const tsmStreamFallbackUrl = 'https://m.egm.gov.tr:8095/';
-const radioName = 'Türkiye Polis Radyosu';
+final streamUrl = ulusalStreamUrls.first;
+final tsmStreamUrl = tsmStreamUrls.first;
+const radioName = radioTitle;
 const whatsappUrl = 'https://wa.me/905521550006';
 const instagramUrl = 'https://www.instagram.com/polisradyosutr';
 const facebookUrl = 'https://www.facebook.com/polisradyosutr';
@@ -90,16 +90,72 @@ Future<void> main() async {
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
   ));
+
+  final player = AudioPlayer(
+    userAgent: 'TurkiyePolisRadyosu/1.1 (Mobile; Flutter)',
+    // ÖNEMLİ: İstek başlıkları yerel 127.0.0.1 vekil sunucusu yerine doğrudan
+    // ExoPlayer / AVPlayer'a iletilir. Vekil sunucu bazı cihazlarda (ör. S23)
+    // yerel düz metin (cleartext) kısıtı ve ayrı TLS sertifika deposu
+    // nedeniyle yayının hiç başlamamasına yol açabiliyordu.
+    useProxyForRequestHeaders: false,
+    handleInterruptions: true,
+    androidApplyAudioAttributes: true,
+    handleAudioSessionActivation: true,
+    audioLoadConfiguration: const AudioLoadConfiguration(
+      androidLoadControl: AndroidLoadControl(
+        minBufferDuration: Duration(seconds: 20),
+        maxBufferDuration: Duration(seconds: 60),
+        bufferForPlaybackDuration: Duration(milliseconds: 2500),
+        bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
+        prioritizeTimeOverSizeThresholds: true,
+      ),
+      darwinLoadControl: DarwinLoadControl(
+        preferredForwardBufferDuration: Duration(seconds: 20),
+      ),
+    ),
+  );
+
   try {
-    await JustAudioBackground.init(
-      androidNotificationChannelId: 'tr.gov.egm.polis_radyosu.audio',
-      androidNotificationChannelName: radioName,
-      androidNotificationOngoing: true,
-      androidStopForegroundOnPause: true,
-    ).timeout(const Duration(seconds: 5));
-  } catch (_) {}
+    audioHandler = await AudioService.init(
+      builder: () => RadioAudioHandler(player),
+      config: const AudioServiceConfig(
+        androidNotificationChannelId: 'tr.gov.egm.polis_radyosu.audio',
+        androidNotificationChannelName: radioName,
+        androidNotificationIcon: 'drawable/ic_stat_radio',
+        androidNotificationOngoing: true,
+        androidStopForegroundOnPause: true,
+        notificationColor: Color(0xFF0D2142),
+        androidBrowsableRootExtras: {
+          'android.media.browse.CONTENT_STYLE_SUPPORTED': true,
+          'android.media.browse.CONTENT_STYLE_PLAYABLE_HINT': 1,
+          'android.media.browse.CONTENT_STYLE_BROWSABLE_HINT': 1,
+        },
+      ),
+    ).timeout(const Duration(seconds: 6));
+  } catch (_) {
+    // Servis başlatılamazsa uygulama ön planda yine de çalabilsin.
+    audioHandler = RadioAudioHandler(player);
+  }
+
+  // CarPlay (iOS) köprüsü: araç ekranındaki istasyon listesinden gelen komutlar
+  const MethodChannel('tr.gov.egm.polis_radyosu/carplay')
+      .setMethodCallHandler((call) async {
+    switch (call.method) {
+      case 'play':
+        await audioHandler.playFromMediaId(
+            call.arguments == 'tsm' ? tsmMediaId : ulusalMediaId);
+        return true;
+      case 'stop':
+        await audioHandler.stop();
+        return true;
+    }
+    return null;
+  });
+
   runApp(const App());
 }
+
+late RadioAudioHandler audioHandler;
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -232,6 +288,7 @@ class _HomeState extends State<Home>
   bool _interrupted = false;
   bool _batteryOptimized = false;
   int _retryCount = 0;
+  int _urlIndex = 0;
   double _volume = 1.0;
   double _lastNonZeroVolume = 1.0;
   int _tipIndex = 0;
@@ -260,25 +317,39 @@ class _HomeState extends State<Home>
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     );
-    player = AudioPlayer(
-      userAgent: 'TurkiyePolisRadyosu/1.0 (Android; Flutter)',
-      handleInterruptions: true,
-      androidApplyAudioAttributes: true,
-      handleAudioSessionActivation: true,
-      audioLoadConfiguration: const AudioLoadConfiguration(
-        androidLoadControl: AndroidLoadControl(
-          minBufferDuration: Duration(seconds: 20),
-          maxBufferDuration: Duration(seconds: 60),
-          bufferForPlaybackDuration: Duration(seconds: 3),
-          bufferForPlaybackAfterRebufferDuration: Duration(seconds: 5),
-          prioritizeTimeOverSizeThresholds: true,
-        ),
-        darwinLoadControl: DarwinLoadControl(
-          preferredForwardBufferDuration: Duration(seconds: 20),
-        ),
-      ),
-    );
+    player = audioHandler.player;
+    // Bildirim, kulaklık tuşu, Android Auto ve CarPlay komutları ana ekrandaki
+    // yeniden bağlanma mantığından geçsin (arayüz durumu senkron kalsın).
+    audioHandler.onPlayStation = _playStationFromSystem;
+    audioHandler.onPlay = () async {
+      if (!_wantPlay) await _togglePlay();
+    };
+    audioHandler.onStop = () async {
+      if (_wantPlay || player.playing) await _stopPlayback();
+    };
+    // Android Auto yayını arayüz açılmadan başlattıysa ekranı senkronla
+    if (player.playing || audioHandler.keepAlive) {
+      _wantPlay = true;
+      _isTsm = audioHandler.lastTsm;
+    }
     _init();
+  }
+
+  Future<void> _playStationFromSystem(bool tsm) async {
+    if (_playingRecPath != null) {
+      _playingRecPath = null;
+    }
+    if (mounted) {
+      setState(() {
+        _isTsm = tsm;
+        statusMessage = tsm ? 'TSM Yayına bağlanıyor...' : 'Bağlanıyor...';
+      });
+    } else {
+      _isTsm = tsm;
+    }
+    _wantPlay = true;
+    _retryCount = 0;
+    await _connectAndPlay();
   }
 
   Future<void> _init() async {
@@ -330,7 +401,9 @@ class _HomeState extends State<Home>
       (_) {},
       onError: (Object e, StackTrace st) {
         if (_wantPlay) {
-          _scheduleReconnect('Bağlantı koptu, yeniden bağlanılıyor...');
+          _urlIndex++;
+          _scheduleReconnect(
+              'Bağlantı koptu (${_shortError(e)}), yeniden bağlanılıyor...');
         }
       },
     );
@@ -349,14 +422,6 @@ class _HomeState extends State<Home>
 
       if (!_wantPlay) {
         _bufferingWatchdog?.cancel();
-        return;
-      }
-
-      if (!state.playing &&
-          state.processingState == ProcessingState.ready &&
-          !_reconnecting &&
-          !_interrupted) {
-        _stopPlayback();
         return;
       }
 
@@ -380,6 +445,7 @@ class _HomeState extends State<Home>
               state.processingState == ProcessingState.idle) &&
           !_reconnecting &&
           !_interrupted) {
+        _urlIndex++;
         _scheduleReconnect('Yayın kesildi, yeniden bağlanılıyor...');
       }
     });
@@ -457,6 +523,7 @@ class _HomeState extends State<Home>
       if (!_wantPlay || _interrupted) return;
       final ps = player.processingState;
       if (ps == ProcessingState.buffering || ps == ProcessingState.loading) {
+        _urlIndex++;
         _scheduleReconnect('Bağlantı yenileniyor...');
       }
     });
@@ -483,55 +550,75 @@ class _HomeState extends State<Home>
     } catch (_) {}
   }
 
-  String get _activeStreamUrl => _isTsm ? tsmStreamUrl : streamUrl;
+  List<String> get _channelUrls => _isTsm ? tsmStreamUrls : ulusalStreamUrls;
+  String get _activeStreamUrl =>
+      _channelUrls[_urlIndex % _channelUrls.length];
 
-  Future<void> _connectAndPlay({bool useTsmFallback = false}) async {
+  /// Hata nedenini kullanıcıya kısa ve anlaşılır biçimde gösterir
+  /// (cihaza özel sorunları teşhis etmeyi kolaylaştırır).
+  String _shortError(Object e) {
+    if (e is PlayerException) {
+      final msg = (e.message ?? '').trim();
+      return 'Kod ${e.code}${msg.isNotEmpty ? ': ${msg.length > 60 ? msg.substring(0, 60) : msg}' : ''}';
+    }
+    if (e is PlayerInterruptedException) return 'Kesildi';
+    if (e is TimeoutException) return 'Zaman aşımı';
+    final s = e.toString();
+    return s.length > 60 ? s.substring(0, 60) : s;
+  }
+
+  Future<void> _connectAndPlay() async {
     if (!_wantPlay) return;
     _bufferingWatchdog?.cancel();
     _reconnectTimer?.cancel();
     _reconnecting = true;
+    audioHandler.keepAlive = true;
+    audioHandler.lastTsm = _isTsm;
     await _setLocks(true);
-    final url = _isTsm
-        ? (useTsmFallback ? tsmStreamFallbackUrl : tsmStreamUrl)
-        : streamUrl;
     final artistLabel = _isTsm
-        ? 'TSM Yayın'
+        ? 'TSM Yayını'
         : (getCurrentScheduleSlot()?.title ?? 'Canlı Yayın');
-    try {
-      await player.stop();
-      await player.setAudioSource(
-        AudioSource.uri(
-          Uri.parse(url),
-          headers: const {
-            'Cache-Control': 'no-cache',
-            'Icy-MetaData': '1',
-          },
-          tag: MediaItem(
-            id: url,
-            title: _isTsm ? '$radioName • TSM' : radioName,
-            artist: artistLabel,
-            artUri: _artUri,
-          ),
-        ),
-        preload: true,
-      );
+
+    Object? lastError;
+    // Kanalın tüm yedek adreslerini sırayla dene
+    for (var attempt = 0; attempt < _channelUrls.length; attempt++) {
       if (!_wantPlay) return;
-      await player.setVolume(_volume);
-      _reconnecting = false;
-      _startBufferingWatchdog();
-      unawaited(player.play().catchError((_) {
-        if (_wantPlay) {
-          _scheduleReconnect('Bağlantı koptu, yeniden bağlanılıyor...');
-        }
-      }));
-    } catch (_) {
-      if (_isTsm && !useTsmFallback && _wantPlay) {
-        await _connectAndPlay(useTsmFallback: true);
+      final url = _activeStreamUrl;
+      try {
+        await player.stop();
+        await player
+            .setAudioSource(
+              AudioSource.uri(
+                Uri.parse(url),
+                tag: stationItem(
+                  _isTsm,
+                  artUri: _artUri,
+                  subtitle: artistLabel,
+                ),
+              ),
+              preload: true,
+            )
+            .timeout(const Duration(seconds: 15));
+        if (!_wantPlay) return;
+        await player.setVolume(_volume);
+        _startBufferingWatchdog();
+        unawaited(player.play().catchError((Object e) {
+          if (_wantPlay) {
+            _urlIndex++;
+            _scheduleReconnect(
+                'Bağlantı koptu (${_shortError(e)}), yeniden bağlanılıyor...');
+          }
+        }));
         return;
+      } catch (e) {
+        lastError = e;
+        _urlIndex++; // sıradaki yedek adrese geç
       }
-      if (_wantPlay) {
-        _scheduleReconnect('Bağlantı kurulamadı, tekrar deneniyor...');
-      }
+    }
+    if (_wantPlay) {
+      _scheduleReconnect(lastError == null
+          ? 'Bağlantı kurulamadı, tekrar deneniyor...'
+          : 'Bağlantı kurulamadı (${_shortError(lastError)}), tekrar deneniyor...');
     }
   }
 
@@ -557,17 +644,22 @@ class _HomeState extends State<Home>
     _retryCount = 0;
     _reconnectTimer?.cancel();
     _bufferingWatchdog?.cancel();
+    audioHandler.keepAlive = false;
     await _stopSpectrum();
     await _setLocks(false);
     try {
       await player.stop();
     } catch (_) {}
+    audioHandler.refreshState();
     if (mounted) setState(() => statusMessage = null);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    audioHandler.onPlayStation = null;
+    audioHandler.onPlay = null;
+    audioHandler.onStop = null;
     _waveCtrl.dispose();
     _spectrumNotifier.dispose();
     _clockTimer?.cancel();
@@ -583,8 +675,9 @@ class _HomeState extends State<Home>
     _sessionIdSub?.cancel();
     _recorder.dispose();
     _stopSpectrum();
-    _setLocks(false);
-    player.dispose();
+    if (!audioHandler.keepAlive) {
+      _setLocks(false);
+    }
     super.dispose();
   }
 

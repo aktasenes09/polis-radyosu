@@ -28,7 +28,8 @@ polis_radyosu/
     │   ├── app-release.apk                    # (GitHub Actions ZIP içinde) Doğrudan test amaçlı APK
     │   └── app-release.aab                    # (GitHub Actions ZIP içinde) Önizleme AAB (mağaza için kurum anahtarıyla yeniden derlenir)
     └── ios/
-        └── APP_STORE_YUKLEME_KILAVUZU.md      # Adım adım macOS / Xcode ve App Store Connect yükleme talimatı
+        ├── APP_STORE_YUKLEME_KILAVUZU.md      # Adım adım macOS / Xcode, CarPlay ve App Store Connect yükleme talimatı
+        └── Runner.entitlements.carplay        # Apple CarPlay Audio yetkisi onaylandığında kullanılacak entitlements şablonu
 ```
 
 ---
@@ -39,9 +40,10 @@ polis_radyosu/
 | :--- | :--- |
 | **Uygulama Adı** | Türkiye Polis Radyosu |
 | **Slogan** | Huzurun ve Güvenin Sesi |
-| **Sürüm (`pubspec.yaml`)** | `1.0.0+1` (Sürüm Adı: `1.0.0`, Derleme Kodu: `1`) |
+| **Sürüm (`pubspec.yaml`)** | `1.1.0+2` (Sürüm Adı: `1.1.0`, Derleme Kodu: `2`) |
 | **Android Paket Adı (`applicationId`)** | `tr.gov.egm.polis_radyosu` |
 | **iOS Bundle Identifier** | `tr.gov.egm.polis_radyosu` *(Kurum Apple hesabında gerekirse `tr.gov.egm.polisRadyosu` olarak değiştirilebilir)* |
+| **Araç İçi Destek** | Android Auto (Medya Tarama + Direksiyon/Sesli Kontrol) ve Apple CarPlay (İstasyon Listesi + Şimdi Çalınıyor) |
 | **Ulusal Yayın Akışı** | `https://m.egm.gov.tr:8093/;` |
 | **TSM Yayın Akışı** | `https://m.egm.gov.tr:8095/;` |
 | **Frekans Kaynağı** | `https://www.polisradyosu.pol.tr/frekanslar` (192 il/ilçe dahili veri) |
