@@ -72,7 +72,7 @@ open ios/Runner.xcworkspace
 5. **App Review Information (İnceleme Notları):**
    - Giriş gerektirmez (**Sign-in required** kutucuğunu kapalı bırakın).
    - **Notes** alanına aşağıdaki İngilizce notu yapıştırmanız incelemeyi hızlandırır:
-     > Official live radio mobile application of the Turkish National Police (Emniyet Genel Müdürlüğü - Türkiye Polis Radyosu). Plays public live streams over HTTPS (National & TSM channels), supports Apple CarPlay Audio (CPListTemplate + CPNowPlayingTemplate), shows FM frequencies across Türkiye, weekly broadcast schedule with optional local 30-minute program reminders, and allows users to save live stream audio recordings locally in the app's Files folder. No user account, login, tracking, or personal data collection is required.
+     > Official live radio mobile application of the Turkish National Police (Emniyet Genel Müdürlüğü - Türkiye Polis Radyosu). Plays public live streams over HTTPS (National & TSM / 94.4 Ankara channels), supports Apple CarPlay Audio (CPListTemplate + CPNowPlayingTemplate), shows FM frequencies across Türkiye, and provides a weekly broadcast schedule with optional local 30-minute program reminders. No user account, login, tracking, or personal data collection is required.
 6. **Build** bölümünden yüklediğiniz derlemeyi seçip **Add for Review → Submit to App Review** ile onaya gönderin.
 
 ---
@@ -91,7 +91,6 @@ Apple güvenlik politikası gereği CarPlay'in araç ekranında görünmesi içi
 ## 7. iOS İçin Halihazırda Yapılandırılmış Özellikler
 - `CarPlaySceneDelegate.swift` + `Info.plist` CarPlay Sahnesi — Apple CarPlay araç ekranında Ulusal Yayın / TSM Yayını seçimi, direksiyon kontrolleri ve başsız (telefon cebinizdeyken) oynatma desteği.
 - `UIBackgroundModes: audio` — Ekran kilitliyken ve arka planda kesintisiz canlı radyo yayını + Kilit Ekranı medya kontrolleri.
-- `UIFileSharingEnabled` ve `LSSupportsOpeningDocumentsInPlace` — Alınan canlı yayın kayıtlarının iPhone **Dosyalar (Files)** uygulamasından da erişilebilmesi.
 - `ITSAppUsesNonExemptEncryption: false` — Standart HTTPS dışında özel şifreleme kullanılmadığı beyanı.
 - `LSApplicationQueriesSchemes` (`https`, `http`, `whatsapp`) — WhatsApp ve sosyal medya bağlantılarının sorunsuz açılması.
 - iOS cihazlarda Android `Visualizer` yerine akıcı dahili spektrum animasyonu otomatik devreye girer; mikrofon izni istenmez.

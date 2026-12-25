@@ -28,7 +28,7 @@ final _autoArtUri =
 MediaItem stationItem(bool tsm, {Uri? artUri, String? subtitle}) => MediaItem(
       id: tsm ? tsmMediaId : ulusalMediaId,
       title: tsm ? '$radioTitle • TSM' : radioTitle,
-      artist: subtitle ?? (tsm ? 'TSM Yayını' : 'Ulusal Yayın'),
+      artist: subtitle ?? (tsm ? 'TSM / 94.4 Ankara Radyosu' : 'Ulusal Yayın'),
       album: 'Canlı Yayın',
       artUri: artUri ?? (Platform.isAndroid ? _autoArtUri : null),
       playable: true,

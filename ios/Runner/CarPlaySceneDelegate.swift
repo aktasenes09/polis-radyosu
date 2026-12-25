@@ -36,7 +36,7 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
 
     let tsmItem = CPListItem(
       text: "TSM Yayını",
-      detailText: "Türk Sanat Müziği • Canlı Yayın",
+      detailText: "TSM / 94.4 Ankara Radyosu",
       image: UIImage(named: "AppIcon")
     )
     tsmItem.handler = { [weak self] _, completion in
@@ -114,7 +114,7 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
   private static func updateNowPlaying(isTsm: Bool, playing: Bool) {
     var info: [String: Any] = [
       MPMediaItemPropertyTitle: isTsm ? "Türkiye Polis Radyosu • TSM" : "Türkiye Polis Radyosu",
-      MPMediaItemPropertyArtist: isTsm ? "TSM Yayını" : "Ulusal Yayın",
+      MPMediaItemPropertyArtist: isTsm ? "TSM / 94.4 Ankara Radyosu" : "Ulusal Yayın",
       MPMediaItemPropertyAlbumTitle: "Canlı Yayın",
       MPNowPlayingInfoPropertyIsLiveStream: true,
       MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,

@@ -40,12 +40,12 @@ polis_radyosu/
 | :--- | :--- |
 | **Uygulama Adı** | Türkiye Polis Radyosu |
 | **Slogan** | Huzurun ve Güvenin Sesi |
-| **Sürüm (`pubspec.yaml`)** | `1.1.0+2` (Sürüm Adı: `1.1.0`, Derleme Kodu: `2`) |
+| **Sürüm (`pubspec.yaml`)** | `1.2.0+3` (Sürüm Adı: `1.2.0`, Derleme Kodu: `3`) |
 | **Android Paket Adı (`applicationId`)** | `tr.gov.egm.polis_radyosu` |
 | **iOS Bundle Identifier** | `tr.gov.egm.polis_radyosu` *(Kurum Apple hesabında gerekirse `tr.gov.egm.polisRadyosu` olarak değiştirilebilir)* |
 | **Araç İçi Destek** | Android Auto (Medya Tarama + Direksiyon/Sesli Kontrol) ve Apple CarPlay (İstasyon Listesi + Şimdi Çalınıyor) |
 | **Ulusal Yayın Akışı** | `https://m.egm.gov.tr:8093/;` |
-| **TSM Yayın Akışı** | `https://m.egm.gov.tr:8095/;` |
+| **TSM Yayın Akışı** | `https://m.egm.gov.tr:8095/;` (`TSM / 94.4 Ankara Radyosu`) |
 | **Frekans Kaynağı** | `https://www.polisradyosu.pol.tr/frekanslar` (192 il/ilçe dahili veri) |
 | **İletişim / Sosyal Medya** | WhatsApp `+905521550006`, Instagram / Facebook / X / NSosyal `@polisradyosutr`, YouTube `@TurkiyePolisRadyosu` |
 | **Geliştirme Altyapısı** | Flutter 3.x (Stable), Java 17 (Android), Xcode 15+ (iOS) |

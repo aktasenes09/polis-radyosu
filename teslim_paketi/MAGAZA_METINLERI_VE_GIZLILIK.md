@@ -20,10 +20,9 @@ Türkiye Polis Radyosu — Huzurun ve Güvenin Sesi
 Emniyet Genel Müdürlüğü Türkiye Polis Radyosu'nun resmi mobil uygulaması ile canlı yayına her yerden kesintisiz ulaşın.
 
 Öne Çıkan Özellikler:
-• Ulusal Canlı Yayın ve TSM Yayını: Tek dokunuşla Ulusal Yayın ile Türk Sanat Müziği (TSM) kanalı arasında geçiş yapın.
+• Ulusal Canlı Yayın ve TSM Yayını: Tek dokunuşla Ulusal Yayın ile TSM / 94.4 Ankara Radyosu arasında geçiş yapın.
 • Android Auto ve Apple CarPlay Desteği: Araç içi ekrandan Ulusal Yayın ve TSM kanallarını güvenle seçin, direksiyon tuşlarıyla kontrol edin.
 • Kesintisiz Arka Plan Dinleme: Ekran kilitliyken veya diğer uygulamalarda gezinirken yayını dinlemeye devam edin; bildirim çubuğundan kolayca kontrol edin.
-• Anlık Yayın Kaydı ve Paylaşım: Dinlediğiniz canlı yayını cihazınıza kaydedin, "Kayıtlarım" bölümünden tekrar dinleyin ve dilediğiniz platformda paylaşın.
 • İl ve İlçe FM Frekansları: Türkiye genelindeki 192 il ve ilçe FM frekansını arayın, favorilerinize ekleyin ve frekans haritasını inceleyin.
 • Haftalık Yayın Akışı ve Hatırlatıcılar: Günlük program akışını takip edin; kaçırmak istemediğiniz programlar için 30 dakika önceden bildirim hatırlatıcısı kurun.
 • Trafik Güvenliği Bilgilendirmeleri: Güncel trafik kuralları ve bilgilendirici uyarıları anlık olarak takip edin.
@@ -53,7 +52,7 @@ polis radyosu,türkiye polis radyosu,egm,canlı radyo,tsm,fm frekans,yayın akı
 - **Üçüncü taraflarla veri paylaşılıyor mu?** Hayır.
 - **Kullanıcı takibi (Tracking / IDFA) var mı?** Hayır.
 - **Hesap oluşturma / giriş gerekiyor mu?** Hayır.
-- **Yerel cihaz depolaması:** Favori frekanslar, ses seviyesi, program hatırlatıcıları ve kullanıcının kendi isteğiyle aldığı ses kayıtları yalnızca kullanıcının kendi cihazında yerel olarak saklanır; hiçbir sunucuya gönderilmez.
+- **Yerel cihaz depolaması:** Favori frekanslar, ses seviyesi ve program hatırlatıcıları yalnızca kullanıcının kendi cihazında yerel olarak saklanır; hiçbir sunucuya gönderilmez.
 
 ---
 
@@ -70,7 +69,7 @@ Emniyet Genel Müdürlüğü Türkiye Polis Radyosu mobil uygulaması, kullanıc
 Uygulama herhangi bir üyelik, kullanıcı hesabı, kimlik bilgisi, konum verisi, rehber veya cihaz tanımlayıcısı toplamaz ve işlemez.
 
 2. Cihaz İçi Yerel Depolama
-Kullanıcının favori frekans seçimleri, ses düzeyi tercihi, program hatırlatıcıları ve canlı yayından kendi isteğiyle aldığı ses kayıtları yalnızca kullanıcının kendi cihazında yerel olarak saklanır; kurum sunucularına veya üçüncü taraflara aktarılmaz.
+Kullanıcının favori frekans seçimleri, ses düzeyi tercihi ve program hatırlatıcıları yalnızca kullanıcının kendi cihazında yerel olarak saklanır; kurum sunucularına veya üçüncü taraflara aktarılmaz.
 
 3. Uygulama İzinleri
 • İnternet Erişimi: Canlı radyo yayınlarını (Ulusal ve TSM) çalmak için kullanılır.

@@ -90,4 +90,4 @@ build/app/outputs/bundle/release/app-release.aab
 ---
 
 ## 6. Yeni Sürüm Güncellemelerinde
-Yeni bir güncelleme çıkarken `pubspec.yaml` dosyasındaki `version: 1.1.0+2` satırını artırın (ör. `1.1.1+3`), ardından tekrar `flutter build appbundle --release` çalıştırın.
+Yeni bir güncelleme çıkarken `pubspec.yaml` dosyasındaki `version: 1.2.0+3` satırını artırın (ör. `1.2.1+4`), ardından tekrar `flutter build appbundle --release` çalıştırın.

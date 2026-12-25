@@ -14,12 +14,10 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
-import java.io.File
 import kotlin.math.hypot
 import kotlin.math.ln
 
@@ -91,14 +89,6 @@ class MainActivity : AudioServiceActivity() {
                         stopVisualizer()
                         result.success(true)
                     }
-                    "shareFile" -> {
-                        val path = call.arguments as? String
-                        if (path.isNullOrEmpty()) {
-                            result.success(false)
-                        } else {
-                            result.success(shareAudioFile(path))
-                        }
-                    }
                     "isIgnoringBatteryOptimizations" -> {
                         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
                         result.success(pm.isIgnoringBatteryOptimizations(packageName))
@@ -122,34 +112,6 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
-    }
-
-    private fun shareAudioFile(path: String): Boolean {
-        return try {
-            val file = File(path)
-            if (!file.exists()) return false
-            val uri = FileProvider.getUriForFile(
-                this,
-                "$packageName.fileprovider",
-                file
-            )
-            val mime = when {
-                path.endsWith(".mp3", ignoreCase = true) -> "audio/mpeg"
-                path.endsWith(".aac", ignoreCase = true) -> "audio/aac"
-                path.endsWith(".ogg", ignoreCase = true) -> "audio/ogg"
-                else -> "audio/*"
-            }
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = mime
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Türkiye Polis Radyosu Kaydı")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(Intent.createChooser(shareIntent, "Kaydı Paylaş"))
-            true
-        } catch (_: Exception) {
-            false
-        }
     }
 
     private fun startSpectrum(sessionId: Int) {

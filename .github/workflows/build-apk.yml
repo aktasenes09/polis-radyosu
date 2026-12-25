@@ -15,11 +15,25 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Configure persistent Android release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/release-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=/tmp/release-keystore.jks\n' \
+              "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
+            echo "Sabit imzalama anahtarı yapılandırıldı."
+          fi
       - run: flutter pub get
       - run: flutter build apk --release
       - run: flutter build appbundle --release
       - name: Prepare final delivery package (Android + iOS + Guides + Assets)
         run: |
+          rm -f android/key.properties /tmp/release-keystore.jks
           mkdir -p dist/polis_radyosu
           rsync -a \
             --exclude='.git' \
@@ -27,6 +41,7 @@ jobs:
             --exclude='.dart_tool' \
             --exclude='dist' \
             --exclude='.github' \
+            --exclude='android/key.properties' \
             ./ dist/polis_radyosu/
           cp build/app/outputs/flutter-apk/app-release.apk dist/polis_radyosu/teslim_paketi/android/app-release.apk
           cp build/app/outputs/bundle/release/app-release.aab dist/polis_radyosu/teslim_paketi/android/app-release.aab

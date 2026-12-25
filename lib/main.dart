@@ -12,13 +12,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'audio_handler.dart';
-import 'recorder.dart';
 import 'reminders.dart';
 import 'schedule_data.dart';
 
 final streamUrl = ulusalStreamUrls.first;
 final tsmStreamUrl = tsmStreamUrls.first;
 const radioName = radioTitle;
+const tsmSubtitle = 'TSM / 94.4 Ankara Radyosu';
 const whatsappUrl = 'https://wa.me/905521550006';
 const instagramUrl = 'https://www.instagram.com/polisradyosutr';
 const facebookUrl = 'https://www.facebook.com/polisradyosutr';
@@ -39,6 +39,7 @@ const accentCyan = Color(0xFF47C4FF);
 const accentBlue = Color(0xFF4E89FF);
 const accentPurple = Color(0xFF7B76FF);
 const liveRed = Color(0xFFE53935);
+const liveGreen = Color(0xFF22C55E);
 const amberBorder = Color(0xFFE89B42);
 const textMuted = Color(0xFF93ABC9);
 
@@ -254,6 +255,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
             'assets/tpr_logo.png',
             width: logoSize,
             height: logoSize,
+            gaplessPlayback: true,
           ),
         ),
       ),
@@ -273,8 +275,6 @@ class _HomeState extends State<Home>
   late final AudioPlayer player;
   late final AnimationController _waveCtrl;
   final ReminderService _reminders = ReminderService();
-  final StreamRecorder _recorder = StreamRecorder();
-  String? _playingRecPath;
   bool _isTsm = false;
 
   List<Freq> freqs = [];
@@ -297,7 +297,6 @@ class _HomeState extends State<Home>
   Timer? _bufferingWatchdog;
   Timer? _clockTimer;
   Timer? _tipTimer;
-  Timer? _recTimer;
   StreamSubscription<PlaybackEvent>? _eventSub;
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
@@ -336,9 +335,6 @@ class _HomeState extends State<Home>
   }
 
   Future<void> _playStationFromSystem(bool tsm) async {
-    if (_playingRecPath != null) {
-      _playingRecPath = null;
-    }
     if (mounted) {
       setState(() {
         _isTsm = tsm;
@@ -576,7 +572,7 @@ class _HomeState extends State<Home>
     audioHandler.lastTsm = _isTsm;
     await _setLocks(true);
     final artistLabel = _isTsm
-        ? 'TSM Yayını'
+        ? tsmSubtitle
         : (getCurrentScheduleSlot()?.title ?? 'Canlı Yayın');
 
     Object? lastError;
@@ -664,7 +660,6 @@ class _HomeState extends State<Home>
     _spectrumNotifier.dispose();
     _clockTimer?.cancel();
     _tipTimer?.cancel();
-    _recTimer?.cancel();
     _reconnectTimer?.cancel();
     _bufferingWatchdog?.cancel();
     _eventSub?.cancel();
@@ -673,67 +668,11 @@ class _HomeState extends State<Home>
     _noisySub?.cancel();
     _spectrumSub?.cancel();
     _sessionIdSub?.cancel();
-    _recorder.dispose();
     _stopSpectrum();
     if (!audioHandler.keepAlive) {
       _setLocks(false);
     }
     super.dispose();
-  }
-
-  String _formatRecDuration(Duration d) {
-    final m = d.inMinutes.toString().padLeft(2, '0');
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  Future<void> _toggleRecording() async {
-    if (_recorder.isRecording) {
-      _recTimer?.cancel();
-      final saved = await _recorder.stop();
-      if (mounted) setState(() {});
-      if (!mounted) return;
-      if (saved != null) {
-        final name = saved.path.split(Platform.pathSeparator).last;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            duration: const Duration(seconds: 4),
-            content: Text('Kayıt tamamlandı: recording/$name'),
-            action: SnackBarAction(
-              label: 'Kayıtlarım',
-              textColor: accentCyan,
-              onPressed: _openRecordingsSheet,
-            ),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kayıt kaydedilemedi (boş akış)')),
-        );
-      }
-      return;
-    }
-
-    await _setLocks(true);
-    _recTimer?.cancel();
-    _recTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _recorder.isRecording) setState(() {});
-    });
-
-    await _recorder.start(
-      url: _activeStreamUrl,
-      onUpdate: () {
-        if (mounted) setState(() {});
-      },
-      onError: (msg) {
-        _recTimer?.cancel();
-        if (mounted) {
-          setState(() {});
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(msg)));
-        }
-      },
-    );
   }
 
   Future<void> _togglePlay() async {
@@ -1466,9 +1405,6 @@ class _HomeState extends State<Home>
                   Icons.notifications_active_rounded, 'Hatırlatıcılarım', () {
                 _openFromDrawer(_openRemindersSheet);
               }),
-              _drawerTile(Icons.mic_rounded, 'Kayıtlarım', () {
-                _openFromDrawer(_openRecordingsSheet);
-              }),
               _drawerTile(Icons.safety_check_rounded,
                   'Trafik Kuralları & Cezalar', () {
                 _openFromDrawer(_openTrafficRulesSheet);
@@ -1496,240 +1432,6 @@ class _HomeState extends State<Home>
     Future.delayed(const Duration(milliseconds: 180), () {
       if (mounted) action();
     });
-  }
-
-  Future<void> _openRecordingsSheet() async {
-    Future<List<RecordingEntry>> loader = _recorder.listRecordings();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => _GlassSheet(
-          title: 'Kayıtlarım',
-          subtitle: 'Uygulama klasörü / recording alt klasörü',
-          icon: Icons.mic_rounded,
-          child: FutureBuilder<List<RecordingEntry>>(
-            future: loader,
-            builder: (context, snap) {
-              if (snap.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: CircularProgressIndicator(color: accentCyan),
-                );
-              }
-              final items = snap.data ?? const [];
-              if (items.isEmpty) {
-                return const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.library_music_outlined,
-                          size: 48, color: textMuted),
-                      SizedBox(height: 12),
-                      Text(
-                        'Henüz yayın kaydı yok.',
-                        style: TextStyle(color: textMuted),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Ana ekrandaki "Kaydet" butonuna dokunarak canlı yayını anlık kaydedebilirsiniz.',
-                        style: TextStyle(color: textMuted, fontSize: 12),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                );
-              }
-
-              return ListView.separated(
-                itemCount: items.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
-                itemBuilder: (context, i) {
-                  final rec = items[i];
-                  final isPlayingThis = _playingRecPath == rec.file.path;
-
-                  Future<void> toggleThisRec() async {
-                    if (isPlayingThis) {
-                      await player.stop();
-                      _playingRecPath = null;
-                      if (ctx.mounted) setModal(() {});
-                      return;
-                    }
-                    if (_wantPlay) {
-                      await _stopPlayback();
-                    }
-                    try {
-                      await player.stop();
-                      await player.setAudioSource(
-                        AudioSource.file(
-                          rec.file.path,
-                          tag: MediaItem(
-                            id: rec.file.path,
-                            title: rec.name,
-                            artist: '$radioName (Kayıt)',
-                            artUri: _artUri,
-                          ),
-                        ),
-                      );
-                      await player.setVolume(_volume);
-                      _playingRecPath = rec.file.path;
-                      if (ctx.mounted) setModal(() {});
-                      unawaited(player.play().catchError((_) {}));
-                      player.playerStateStream
-                          .firstWhere((s) =>
-                              s.processingState == ProcessingState.completed)
-                          .then((_) {
-                        if (_playingRecPath == rec.file.path) {
-                          _playingRecPath = null;
-                          if (ctx.mounted) setModal(() {});
-                        }
-                      }).catchError((_) {});
-                    } catch (e) {
-                      _playingRecPath = null;
-                      if (ctx.mounted) setModal(() {});
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Kayıt dosyası oynatılamadı')),
-                        );
-                      }
-                    }
-                  }
-
-                  return Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: toggleThisRec,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: isPlayingThis
-                              ? accentBlue.withAlpha(45)
-                              : cardSurface.withAlpha(215),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isPlayingThis ? accentCyan : cardBorder,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              onPressed: toggleThisRec,
-                              icon: Icon(
-                                isPlayingThis
-                                    ? Icons.stop_circle_rounded
-                                    : Icons.play_circle_fill_rounded,
-                                color: accentCyan,
-                                size: 34,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    rec.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  if (isPlayingThis)
-                                    StreamBuilder<Duration>(
-                                      stream: player.positionStream,
-                                      builder: (context, posSnap) {
-                                        final pos =
-                                            posSnap.data ?? Duration.zero;
-                                        final dur = player.duration;
-                                        final posText = _formatRecDuration(pos);
-                                        final durText = dur != null
-                                            ? ' / ${_formatRecDuration(dur)}'
-                                            : '';
-                                        return Text(
-                                          'Çalıyor • $posText$durText',
-                                          style: const TextStyle(
-                                            color: accentCyan,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        );
-                                      },
-                                    )
-                                  else
-                                    Text(
-                                      '${rec.ext} • ${rec.sizeLabel}',
-                                      style: const TextStyle(
-                                        color: textMuted,
-                                        fontSize: 11.5,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Paylaş',
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () async {
-                                try {
-                                  final ok = await _bgChannel.invokeMethod<bool>(
-                                      'shareFile', rec.file.path);
-                                  if (ok != true && ctx.mounted) {
-                                    ScaffoldMessenger.of(ctx).showSnackBar(
-                                      const SnackBar(
-                                          content: Text('Dosya paylaşılamadı')),
-                                    );
-                                  }
-                                } catch (_) {
-                                  if (ctx.mounted) {
-                                    ScaffoldMessenger.of(ctx).showSnackBar(
-                                      const SnackBar(
-                                          content: Text('Dosya paylaşılamadı')),
-                                    );
-                                  }
-                                }
-                              },
-                              icon: const Icon(Icons.share_rounded,
-                                  color: accentCyan, size: 22),
-                            ),
-                            IconButton(
-                              tooltip: 'Sil',
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () async {
-                                if (_playingRecPath == rec.file.path) {
-                                  await player.stop();
-                                  _playingRecPath = null;
-                                }
-                                await _recorder.deleteRecording(rec.file);
-                                setModal(() {
-                                  loader = _recorder.listRecordings();
-                                });
-                              },
-                              icon: const Icon(Icons.delete_outline_rounded,
-                                  color: textMuted, size: 22),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-      ),
-    );
-    if (_playingRecPath != null) {
-      await player.stop();
-      _playingRecPath = null;
-    }
   }
 
   Future<void> _openTrafficRulesSheet() async {
@@ -1902,54 +1604,38 @@ class _HomeState extends State<Home>
             onPressed: () => _scaffoldKey.currentState?.openDrawer(),
             icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 28),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Stack(
+            clipBehavior: Clip.none,
             children: [
               IconButton(
-                tooltip: 'Kayıtlarım',
-                onPressed: _openRecordingsSheet,
-                icon: Icon(
-                  _recorder.isRecording
-                      ? Icons.fiber_manual_record_rounded
-                      : Icons.library_music_outlined,
-                  color: _recorder.isRecording ? liveRed : Colors.white,
-                  size: 24,
+                tooltip: 'Hatırlatıcılarım',
+                onPressed: _openRemindersSheet,
+                icon: const Icon(
+                  Icons.notifications_none_rounded,
+                  color: Colors.white,
+                  size: 27,
                 ),
               ),
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  IconButton(
-                    tooltip: 'Hatırlatıcılarım',
-                    onPressed: _openRemindersSheet,
-                    icon: const Icon(
-                      Icons.notifications_none_rounded,
-                      color: Colors.white,
-                      size: 27,
+              if (hasRedDot)
+                Positioned(
+                  right: 10,
+                  top: 10,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: liveRed,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: bgDarkTop, width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: liveRed.withAlpha(190),
+                          blurRadius: 6,
+                        ),
+                      ],
                     ),
                   ),
-                  if (hasRedDot)
-                    Positioned(
-                      right: 10,
-                      top: 10,
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: liveRed,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: bgDarkTop, width: 1.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: liveRed.withAlpha(190),
-                              blurRadius: 6,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                ),
             ],
           ),
         ],
@@ -2023,14 +1709,6 @@ class _HomeState extends State<Home>
 
           final specHeight = compact ? 136.0 : 158.0;
           final btnSize = compact ? 74.0 : 86.0;
-
-          final recBytes = _recorder.bytesWritten;
-          final recSizeStr = recBytes >= 1024 * 1024
-              ? '${(recBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
-              : '${(recBytes / 1024).round()} KB';
-          final recLabel = _recorder.isRecording
-              ? 'Durdur ${_formatRecDuration(_recorder.elapsed)} ($recSizeStr)'
-              : 'Kaydet';
 
           return Column(
             children: [
@@ -2244,100 +1922,58 @@ class _HomeState extends State<Home>
                 ),
               ),
               const SizedBox(height: 7),
-              // CANLI YAYIN rozeti + Anlık Kaydet butonu yan yana
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF3E1824).withAlpha(230),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: liveRed.withAlpha(isLivePlaying ? 235 : 140),
-                        width: 1.2,
-                      ),
-                      boxShadow: isLivePlaying
-                          ? [
-                              BoxShadow(
-                                color: liveRed.withAlpha(120),
-                                blurRadius: 10,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: isLivePlaying
-                                ? const Color(0xFFFF5252)
-                                : Colors.red.shade300,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Text(
-                          'CANLI YAYIN',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  InkWell(
+              // CANLI YAYIN rozeti (ortalanmış — kırmızı nokta sabit, dış çember çalarken yeşil / dururken kırmızı)
+              Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 280),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 4.5),
+                  decoration: BoxDecoration(
+                    color: (isLivePlaying
+                            ? const Color(0xFF102A22)
+                            : const Color(0xFF3E1824))
+                        .withAlpha(235),
                     borderRadius: BorderRadius.circular(18),
-                    onTap: _toggleRecording,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 11, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: _recorder.isRecording
-                            ? liveRed.withAlpha(220)
-                            : cardSurface.withAlpha(220),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: _recorder.isRecording ? Colors.white70 : cardBorder,
-                          width: 1.1,
+                    border: Border.all(
+                      color: isLivePlaying
+                          ? liveGreen
+                          : liveRed.withAlpha(175),
+                      width: isLivePlaying ? 1.5 : 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (isLivePlaying ? liveGreen : liveRed)
+                            .withAlpha(isLivePlaying ? 125 : 70),
+                        blurRadius: isLivePlaying ? 12 : 6,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: isLivePlaying
+                              ? const Color(0xFFFF5252)
+                              : Colors.red.shade300,
+                          shape: BoxShape.circle,
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _recorder.isRecording
-                                ? Icons.stop_rounded
-                                : Icons.fiber_manual_record_rounded,
-                            color: _recorder.isRecording
-                                ? Colors.white
-                                : const Color(0xFFFF5252),
-                            size: 13,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            recLabel,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(width: 6),
+                      const Text(
+                        'CANLI YAYIN',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
               if (!_isTsm) ...[
                 const SizedBox(height: 5),
@@ -2356,15 +1992,29 @@ class _HomeState extends State<Home>
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ] else if (statusMessage != null) ...[
-                const SizedBox(height: 4),
+              ] else ...[
+                const SizedBox(height: 5),
                 Text(
-                  statusMessage!,
+                  statusMessage ??
+                      (active ? 'Şu An Çalıyor' : 'Dinlemek İçin Dokunun'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: accentCyan,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                  style: TextStyle(
+                    color: statusMessage != null ? accentCyan : textMuted,
+                    fontSize: 11.5,
+                    fontWeight: statusMessage != null
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                  ),
+                ),
+                const Text(
+                  tsmSubtitle,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
